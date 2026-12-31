@@ -72,15 +72,28 @@
 
         .top-stats {
             display: flex;
-            gap: 20px;
+            gap: 16px;
             font-family: 'Orbitron', monospace;
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             align-items: center;
         }
 
         .stat-item span {
             color: var(--cyan);
             font-weight: 700;
+        }
+
+        /* 次の火力着弾タイマー強調 */
+        .stat-incoming {
+            background: rgba(255, 0, 85, 0.12);
+            border: 1px solid rgba(255, 0, 85, 0.35);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .stat-incoming span {
+            color: var(--magenta);
+            font-weight: 900;
+            text-shadow: 0 0 8px rgba(255, 0, 85, 0.5);
         }
 
         #pad-status {
@@ -128,7 +141,6 @@
             position: relative;
         }
 
-        /* 予告お邪魔メーター（最大12L） */
         .garbage-gauge-wrapper {
             width: 16px;
             height: 480px;
@@ -227,7 +239,7 @@
         }
 
         .badge-timer {
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: #7b889b;
             margin-top: 4px;
         }
@@ -399,6 +411,8 @@
         <div class="top-stats">
             <div id="pad-status">PAD: OFF</div>
             <div class="stat-item">TIME: <span id="time-display">00:00</span></div>
+            <!-- 次の火力までの正確なカウントダウン表示 -->
+            <div class="stat-item stat-incoming">INCOMING: <span id="incoming-countdown">5.0s</span></div>
             <div class="stat-item">CANCELED: <span id="canceled-display">0</span>L</div>
         </div>
         <a href="index.html" style="color:#788699; font-size:0.8rem; text-decoration:none;">◀ TOP</a>
@@ -415,7 +429,8 @@
             <div class="panel badge-box">
                 <div class="panel-label">PLAYER BADGE</div>
                 <div class="badge-val" id="badge-display">+0%</div>
-                <div class="badge-timer" id="badge-next-timer">NEXT IN 30s</div>
+                <!-- バッチ専用タイマー表記に変更 -->
+                <div class="badge-timer" id="badge-next-timer">BADGE UP IN 30s</div>
             </div>
 
             <div class="action-log" id="action-log"></div>
@@ -429,7 +444,6 @@
             </div>
             <canvas id="board-canvas" width="240" height="480"></canvas>
 
-            <!-- 開始前待機画面 -->
             <div class="ready-overlay" id="ready-overlay">
                 <div class="ready-title">READY</div>
                 <button class="btn-start" onclick="startGame()">START GAME</button>
@@ -681,6 +695,7 @@
     const badgeDisplay = document.getElementById('badge-display');
     const badgeTimerDisplay = document.getElementById('badge-next-timer');
     const timeDisplay = document.getElementById('time-display');
+    const incomingCountdown = document.getElementById('incoming-countdown');
     const canceledDisplay = document.getElementById('canceled-display');
     const actionLog = document.getElementById('action-log');
     const modal = document.getElementById('game-over-modal');
@@ -731,10 +746,12 @@
     let startTime = 0;
     let lastTime = 0;
     let lastDropTime = 0;
-    let lastAttackTime = 0;
-    let initialDelayPassed = false;
     let playerBadgePercent = 0;
     let currentGarbageHole = Math.floor(Math.random() * COLS);
+
+    // 【独立攻撃タイマー】
+    let attackTimer = 5.0; // 次の火力までの秒数
+    let isInitialAttack = true;
 
     let areTimer = 0;
     let lockDelayTimer = LOCK_DELAY_FRAMES;
@@ -758,9 +775,6 @@
         return bag.shift();
     }
 
-    /* -------------------------------------------------------------
-       スポーン処理（Block Out判定の適正化）
-    ------------------------------------------------------------- */
     function spawnPiece() {
         while (nextQueue.length < 6) nextQueue.push(getNext());
         const type = nextQueue.shift();
@@ -778,7 +792,6 @@
         lockDelayTimer = LOCK_DELAY_FRAMES;
         lockResets = 0;
 
-        // スポーン位置で重なっている場合：1段上のバッファ行で逃げられるか判定（テトナイ仕様）
         if (checkCollision(currentPiece.x, currentPiece.y, currentPiece.rot)) {
             if (currentPiece.y === 0 && !checkCollision(currentPiece.x, -1, currentPiece.rot)) {
                 currentPiece.y = -1;
@@ -796,9 +809,7 @@
                 if (matrix[r][c]) {
                     const nx = x + c;
                     const ny = y + r;
-                    // 横壁・床判定
                     if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
-                    // 盤面内ブロックとの衝突（y < 0 は空中バッファなので衝突しない）
                     if (ny >= 0 && board[ny][nx]) return true;
                 }
             }
@@ -849,9 +860,6 @@
         return count >= 3;
     }
 
-    /* -------------------------------------------------------------
-       ロック処理（致死判定：4マス全画面外のLock Outのみ死亡に緩和）
-    ------------------------------------------------------------- */
     function lockPiece() {
         if (!currentPiece) return;
         const matrix = SHAPES[currentPiece.type][currentPiece.rot];
@@ -873,13 +881,11 @@
             }
         }
 
-        // 4マスすべてが画面外（y < 0）に置かれた場合のみ Lock Out でゲームオーバー
         if (allAboveBoard) {
             triggerGameOver();
             return;
         }
 
-        // 盤面内にあるマスのみ固定
         for (const b of placedBlocks) {
             board[b.y][b.x] = currentPiece.type;
         }
@@ -1352,10 +1358,17 @@
         startTime = performance.now();
         lastTime = startTime;
         lastDropTime = startTime;
-        lastAttackTime = 0;
+
+        // 初弾遅延タイマー初期化
+        attackTimer = parseFloat(document.getElementById('range-delay').value);
+        isInitialAttack = true;
+
         spawnPiece();
     }
 
+    /* -------------------------------------------------------------
+       ゲームループ（タイマーの厳密カウントダウン化）
+    ------------------------------------------------------------- */
     function update(time = 0) {
         const dt = lastTime ? (time - lastTime) : FRAME_MS;
         lastTime = time;
@@ -1366,31 +1379,28 @@
         if (gameState === 'PLAYING') {
             updateMovement(deltaFrames, dt);
 
+            // 生存時間表示
             const delta = (time - startTime) / 1000;
-
             const mins = Math.floor(delta / 60).toString().padStart(2, '0');
             const secs = Math.floor(delta % 60).toString().padStart(2, '0');
             timeDisplay.innerText = `${mins}:${secs}`;
 
+            // プレイヤーバッチタイマー (30秒ごと)
             const badgeLevel = Math.min(Math.floor(delta / 30), 4);
             playerBadgePercent = badgeLevel * 25;
             badgeDisplay.innerText = `+${playerBadgePercent}%`;
             const nextIn = 30 - Math.floor(delta % 30);
-            badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
+            badgeTimerDisplay.innerText = badgeLevel < 4 ? `BADGE UP IN ${nextIn}s` : 'MAX BADGE';
 
-            const initialDelay = parseFloat(document.getElementById('range-delay').value);
-            const attackInterval = parseFloat(document.getElementById('range-interval').value);
-
-            if (delta >= initialDelay) {
-                if (!initialDelayPassed) {
-                    initialDelayPassed = true;
-                    lastAttackTime = delta;
-                    receiveIncomingGarbage();
-                } else if (delta - lastAttackTime >= attackInterval) {
-                    lastAttackTime = delta;
-                    receiveIncomingGarbage();
-                }
+            // 【次の火力までのカウントダウンを正確に減算】
+            attackTimer -= dt / 1000;
+            if (attackTimer <= 0) {
+                receiveIncomingGarbage();
+                // 2発目以降は攻撃間隔（interval）をセット
+                attackTimer = parseFloat(document.getElementById('range-interval').value);
+                isInitialAttack = false;
             }
+            incomingCountdown.innerText = Math.max(0, attackTimer).toFixed(1) + 's';
 
             if (areTimer > 0) {
                 areTimer -= deltaFrames;
@@ -1447,7 +1457,6 @@
         softDropTimer = 0;
         canceledDisplay.innerText = '0';
         timeDisplay.innerText = '00:00';
-        initialDelayPassed = false;
         playerBadgePercent = 0;
 
         dasState = { dir: 0, frames: 0, arrFrames: 0 };
@@ -1455,6 +1464,10 @@
 
         updateGarbageGauge();
         while (nextQueue.length < 6) nextQueue.push(getNext());
+
+        // 初弾タイマー表示の初期化
+        const delayVal = parseFloat(document.getElementById('range-delay').value);
+        incomingCountdown.innerText = delayVal.toFixed(1) + 's';
 
         if (toReady) {
             gameState = 'READY';
@@ -1469,12 +1482,8 @@
     const configTable = document.getElementById('config-table');
     let listeningActionId = null;
 
-    function openTesterModal() {
-        testerModal.style.display = 'block';
-    }
-    function closeTesterModal() {
-        testerModal.style.display = 'none';
-    }
+    function openTesterModal() { testerModal.style.display = 'block'; }
+    function closeTesterModal() { testerModal.style.display = 'none'; }
 
     function renderConfigTable() {
         configTable.innerHTML = '';
