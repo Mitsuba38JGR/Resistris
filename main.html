@@ -246,7 +246,7 @@
             color: #08090d;
         }
 
-        /* モーダル汎用 */
+        /* モーダル */
         .modal {
             position: absolute;
             top: 50%; left: 50%;
@@ -269,7 +269,6 @@
             letter-spacing: 2px;
         }
 
-        /* キーコンフィグテーブル */
         .config-table {
             width: 100%;
             border-collapse: collapse;
@@ -374,9 +373,7 @@
         <div style="font-size:0.75rem; color:#788699; margin-bottom:12px; text-align:center;">
             項目を押してから【キー】または【パッドのボタン】を入力
         </div>
-        <table class="config-table" id="config-table">
-            <!-- JSで動的生成 -->
-        </table>
+        <table class="config-table" id="config-table"></table>
         <div style="display:flex; gap:10px;">
             <button class="btn-ui" onclick="resetDefaultControls()">DEFAULT</button>
             <button class="btn-ui" onclick="closeConfigModal()">CLOSE</button>
@@ -395,6 +392,14 @@
     const ROWS = 20;
     const BLOCK = 24;
     const MAX_PENDING_GARBAGE = 12;
+
+    /* -------------------------------------------------------------
+       フレーム定義（60FPS基準）
+    ------------------------------------------------------------- */
+    const FRAME_MS = 1000 / 60; // 16.666ms
+    const DAS_FRAMES = 12;      // 12F (200ms)
+    const ARR_FRAMES = 2;       // 2F  (33.3ms)
+    const ARE_FRAMES = 6;       // 6F  (100ms: 出現遅延)
 
     const COLORS = {
         0: 'transparent',
@@ -455,9 +460,6 @@
         [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]]
     ];
 
-    /* -------------------------------------------------------------
-       操作設定（キーボード ＆ コントローラー共通）
-    ------------------------------------------------------------- */
     const ACTIONS = [
         { id: 'left', name: '左移動' },
         { id: 'right', name: '右移動' },
@@ -470,14 +472,14 @@
     ];
 
     const DEFAULT_CONTROLS = {
-        left: { type: 'key', code: 'ArrowLeft', pad: 14 },     // D-Pad Left
-        right: { type: 'key', code: 'ArrowRight', pad: 15 },   // D-Pad Right
-        softDrop: { type: 'key', code: 'ArrowDown', pad: 13 }, // D-Pad Down
-        hardDrop: { type: 'key', code: 'Space', pad: 12 },     // D-Pad Up / Space
-        rotR: { type: 'key', code: 'ArrowUp', pad: 1 },        // B (Xbox) / A (ProCon)
-        rotL: { type: 'key', code: 'KeyZ', pad: 0 },           // A (Xbox) / B (ProCon)
-        hold: { type: 'key', code: 'ShiftLeft', pad: 5 },      // RB / R
-        restart: { type: 'key', code: 'KeyR', pad: 9 }         // START / +
+        left: { code: 'ArrowLeft', pad: 14 },
+        right: { code: 'ArrowRight', pad: 15 },
+        softDrop: { code: 'ArrowDown', pad: 13 },
+        hardDrop: { code: 'Space', pad: 12 },
+        rotR: { code: 'ArrowUp', pad: 1 },
+        rotL: { code: 'KeyZ', pad: 0 },
+        hold: { code: 'ShiftLeft', pad: 5 },
+        restart: { code: 'KeyR', pad: 9 }
     };
 
     let controls = JSON.parse(localStorage.getItem('resistris_controls')) || JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
@@ -486,7 +488,6 @@
         localStorage.setItem('resistris_controls', JSON.stringify(controls));
     }
 
-    // Canvas & UI
     const boardCanvas = document.getElementById('board-canvas');
     const bCtx = boardCanvas.getContext('2d');
     const holdCanvas = document.getElementById('hold-canvas');
@@ -530,11 +531,28 @@
     let combo = -1;
 
     let startTime = 0;
+    let lastTime = 0;
     let lastDropTime = 0;
     let lastAttackTime = 0;
     let initialDelayPassed = false;
     let playerBadgePercent = 0;
     let currentGarbageHole = Math.floor(Math.random() * COLS);
+
+    // ARE（出現遅延）タイマー
+    let areTimer = 0;
+
+    // DAS / ARR 内部状態管理
+    let keyState = {
+        left: false,
+        right: false,
+        softDrop: false
+    };
+
+    let dasState = {
+        dir: 0,      // -1: 左, 1: 右, 0: なし
+        frames: 0,   // DAS経過フレーム
+        arrFrames: 0 // ARR経過フレーム
+    };
 
     function fillBag() {
         const types = ['I','O','T','S','Z','J','L'];
@@ -571,6 +589,7 @@
     }
 
     function checkCollision(x, y, rot, shape = null) {
+        if (!currentPiece) return false;
         const matrix = shape || SHAPES[currentPiece.type][rot];
         for (let r = 0; r < matrix.length; r++) {
             for (let c = 0; c < matrix[r].length; c++) {
@@ -586,6 +605,7 @@
     }
 
     function rotatePiece(dir) {
+        if (!currentPiece || areTimer > 0) return;
         const oldRot = currentPiece.rot;
         const newRot = (oldRot + dir + 4) % 4;
         if (currentPiece.type === 'O') return;
@@ -605,7 +625,7 @@
     }
 
     function checkTSpin() {
-        if (currentPiece.type !== 'T' || !currentPiece.lastMoveSpin) return false;
+        if (!currentPiece || currentPiece.type !== 'T' || !currentPiece.lastMoveSpin) return false;
         const cx = currentPiece.x + 1;
         const cy = currentPiece.y + 1;
         const corners = [[cx-1, cy-1], [cx+1, cy-1], [cx-1, cy+1], [cx+1, cy+1]];
@@ -616,7 +636,9 @@
         return count >= 3;
     }
 
+    /* ロック & ARE開始 */
     function lockPiece() {
+        if (!currentPiece) return;
         const matrix = SHAPES[currentPiece.type][currentPiece.rot];
         const isTSpin = checkTSpin();
 
@@ -682,7 +704,7 @@
                 attack = Math.ceil(attack * multiplier);
             }
 
-            // 相殺処理
+            // お邪魔相殺
             if (attack > 0 && (activePendingGarbage > 0 || backlogGarbage > 0)) {
                 let cancelAmount = 0;
                 if (activePendingGarbage > 0) {
@@ -703,6 +725,7 @@
             }
         } else {
             combo = -1;
+            // 12L分割せり上がり
             if (activePendingGarbage > 0) {
                 riseGarbage(activePendingGarbage);
                 activePendingGarbage = 0;
@@ -711,7 +734,10 @@
         }
 
         updateGarbageGauge();
-        spawnPiece();
+        
+        // ピースを消去し、ARE（6F）を開始
+        currentPiece = null;
+        areTimer = ARE_FRAMES;
     }
 
     function refillActiveGarbage() {
@@ -790,12 +816,13 @@
     }
 
     function holdPiece() {
-        if (!canHold) return;
+        if (!canHold || areTimer > 0 || !currentPiece) return;
         canHold = false;
         const currentType = currentPiece.type;
         if (holdType === null) {
             holdType = currentType;
-            spawnPiece();
+            currentPiece = null;
+            areTimer = ARE_FRAMES; // ホールド後もAREを適用
         } else {
             const temp = holdType;
             holdType = currentType;
@@ -809,6 +836,69 @@
         }
     }
 
+    function moveLeft() {
+        if (!currentPiece || areTimer > 0) return;
+        if (!checkCollision(currentPiece.x - 1, currentPiece.y, currentPiece.rot)) {
+            currentPiece.x--;
+            currentPiece.lastMoveSpin = false;
+        }
+    }
+
+    function moveRight() {
+        if (!currentPiece || areTimer > 0) return;
+        if (!checkCollision(currentPiece.x + 1, currentPiece.y, currentPiece.rot)) {
+            currentPiece.x++;
+            currentPiece.lastMoveSpin = false;
+        }
+    }
+
+    /* -------------------------------------------------------------
+       DAS 12F / ARR 2F 移動処理エンジン
+    ------------------------------------------------------------- */
+    function updateMovement(deltaFrames) {
+        let targetDir = 0;
+        if (keyState.left && !keyState.right) targetDir = -1;
+        else if (keyState.right && !keyState.left) targetDir = 1;
+
+        if (targetDir !== 0) {
+            if (dasState.dir !== targetDir) {
+                // キーを押した瞬間に即座に1マス移動
+                dasState.dir = targetDir;
+                dasState.frames = 0;
+                dasState.arrFrames = 0;
+                if (targetDir === -1) moveLeft();
+                else moveRight();
+            } else {
+                // 押しっぱなし状態
+                dasState.frames += deltaFrames;
+                if (dasState.frames >= DAS_FRAMES) {
+                    dasState.arrFrames += deltaFrames;
+                    // ARR 2Fごとに1マス移動
+                    while (dasState.arrFrames >= ARR_FRAMES) {
+                        if (targetDir === -1) moveLeft();
+                        else moveRight();
+                        dasState.arrFrames -= ARR_FRAMES;
+                    }
+                }
+            }
+        } else {
+            dasState.dir = 0;
+            dasState.frames = 0;
+            dasState.arrFrames = 0;
+        }
+
+        // ソフトドロップ処理
+        if (keyState.softDrop && currentPiece && areTimer === 0) {
+            if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
+                currentPiece.y++;
+                currentPiece.lastMoveSpin = false;
+            }
+        }
+    }
+
+    /* -------------------------------------------------------------
+       描画
+    ------------------------------------------------------------- */
     function draw() {
         bCtx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
 
@@ -822,7 +912,7 @@
             }
         }
 
-        if (currentPiece) {
+        if (currentPiece && areTimer === 0) {
             let ghostY = currentPiece.y;
             while (!checkCollision(currentPiece.x, ghostY + 1, currentPiece.rot)) ghostY++;
             
@@ -879,59 +969,9 @@
     }
 
     /* -------------------------------------------------------------
-       アクション実行ハンドラ
-    ------------------------------------------------------------- */
-    function triggerAction(action) {
-        if (isGameOver) {
-            if (action === 'restart') resetGame();
-            return;
-        }
-
-        switch (action) {
-            case 'left':
-                if (!checkCollision(currentPiece.x - 1, currentPiece.y, currentPiece.rot)) {
-                    currentPiece.x--;
-                    currentPiece.lastMoveSpin = false;
-                }
-                break;
-            case 'right':
-                if (!checkCollision(currentPiece.x + 1, currentPiece.y, currentPiece.rot)) {
-                    currentPiece.x++;
-                    currentPiece.lastMoveSpin = false;
-                }
-                break;
-            case 'softDrop':
-                if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
-                    currentPiece.y++;
-                    currentPiece.lastMoveSpin = false;
-                }
-                break;
-            case 'hardDrop':
-                while (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
-                    currentPiece.y++;
-                }
-                lockPiece();
-                break;
-            case 'rotR':
-                rotatePiece(1);
-                break;
-            case 'rotL':
-                rotatePiece(-1);
-                break;
-            case 'hold':
-                holdPiece();
-                break;
-            case 'restart':
-                resetGame();
-                break;
-        }
-    }
-
-    /* -------------------------------------------------------------
-       Gamepad API & キーリピートポーリング
+       Gamepad API ポーリング
     ------------------------------------------------------------- */
     let prevPadButtons = {};
-    let stickRepeatTimer = { left: 0, right: 0, down: 0 };
 
     function pollGamepad() {
         const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -947,53 +987,42 @@
             padStatus.classList.add('connected');
             padStatus.innerText = 'PAD: ON';
 
-            // ボタン割り当てチェック
-            ACTIONS.forEach(act => {
-                const conf = controls[act.id];
+            // 左スティック・十字キー入力の集約
+            const deadzone = 0.45;
+            const stickLeft = pad.axes[0] < -deadzone;
+            const stickRight = pad.axes[0] > deadzone;
+            const stickDown = pad.axes[1] > deadzone;
+
+            const btnLeft = controls.left.pad !== undefined && pad.buttons[controls.left.pad]?.pressed;
+            const btnRight = controls.right.pad !== undefined && pad.buttons[controls.right.pad]?.pressed;
+            const btnDown = controls.softDrop.pad !== undefined && pad.buttons[controls.softDrop.pad]?.pressed;
+
+            // パッド入力を keyState に反映
+            keyState.left = keyState.left || stickLeft || btnLeft;
+            keyState.right = keyState.right || stickRight || btnRight;
+            keyState.softDrop = keyState.softDrop || stickDown || btnDown;
+
+            // 単発アクション (HardDrop, Rot, Hold, Restart)
+            const checkTrigger = (actionId, callback) => {
+                const conf = controls[actionId];
                 if (conf && conf.pad !== undefined && pad.buttons[conf.pad]) {
                     const pressed = pad.buttons[conf.pad].pressed;
                     const prev = prevPadButtons[conf.pad] || false;
-                    
-                    // 単発入力
-                    if (pressed && !prev) {
-                        triggerAction(act.id);
-                    }
+                    if (pressed && !prev) callback();
                     prevPadButtons[conf.pad] = pressed;
                 }
+            };
+
+            checkTrigger('hardDrop', () => {
+                if (currentPiece && areTimer === 0) {
+                    while (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) currentPiece.y++;
+                    lockPiece();
+                }
             });
-
-            // 左スティックのアナログ入力 (Axes 0: X, Axes 1: Y)
-            const deadzone = 0.45;
-            const now = performance.now();
-
-            // 横スティック
-            if (pad.axes[0] < -deadzone) {
-                if (now - stickRepeatTimer.left > 130) {
-                    triggerAction('left');
-                    stickRepeatTimer.left = now;
-                }
-            } else {
-                stickRepeatTimer.left = 0;
-            }
-
-            if (pad.axes[0] > deadzone) {
-                if (now - stickRepeatTimer.right > 130) {
-                    triggerAction('right');
-                    stickRepeatTimer.right = now;
-                }
-            } else {
-                stickRepeatTimer.right = 0;
-            }
-
-            // 縦スティック (下)
-            if (pad.axes[1] > deadzone) {
-                if (now - stickRepeatTimer.down > 70) {
-                    triggerAction('softDrop');
-                    stickRepeatTimer.down = now;
-                }
-            } else {
-                stickRepeatTimer.down = 0;
-            }
+            checkTrigger('rotR', () => rotatePiece(1));
+            checkTrigger('rotL', () => rotatePiece(-1));
+            checkTrigger('hold', () => holdPiece());
+            checkTrigger('restart', () => resetGame());
 
         } else {
             padStatus.classList.remove('connected');
@@ -1001,24 +1030,45 @@
         }
     }
 
-    // キーボードイベント
+    /* -------------------------------------------------------------
+       キーボード入力
+    ------------------------------------------------------------- */
     window.addEventListener('keydown', e => {
-        if (listeningActionId) return; // コンフィグ設定中は無視
+        if (listeningActionId) return;
 
-        ACTIONS.forEach(act => {
-            const conf = controls[act.id];
-            if (conf && conf.code === e.code) {
-                e.preventDefault();
-                triggerAction(act.id);
+        if (e.code === controls.left.code) keyState.left = true;
+        if (e.code === controls.right.code) keyState.right = true;
+        if (e.code === controls.softDrop.code) keyState.softDrop = true;
+
+        if (e.code === controls.hardDrop.code) {
+            e.preventDefault();
+            if (currentPiece && areTimer === 0) {
+                while (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) currentPiece.y++;
+                lockPiece();
             }
-        });
+        }
+        if (e.code === controls.rotR.code) rotatePiece(1);
+        if (e.code === controls.rotL.code) rotatePiece(-1);
+        if (e.code === controls.hold.code) holdPiece();
+        if (e.code === controls.restart.code) resetGame();
+    });
+
+    window.addEventListener('keyup', e => {
+        if (e.code === controls.left.code) keyState.left = false;
+        if (e.code === controls.right.code) keyState.right = false;
+        if (e.code === controls.softDrop.code) keyState.softDrop = false;
     });
 
     /* -------------------------------------------------------------
-       メインループ
+       ゲームループ（60FPSデルタ計算）
     ------------------------------------------------------------- */
     function update(time = 0) {
+        const dt = lastTime ? (time - lastTime) : FRAME_MS;
+        lastTime = time;
+        const deltaFrames = dt / FRAME_MS; // 1フレーム＝1.0
+
         pollGamepad();
+        updateMovement(deltaFrames);
 
         if (isGameOver) {
             requestAnimationFrame(update);
@@ -1031,12 +1081,14 @@
         const secs = Math.floor(delta % 60).toString().padStart(2, '0');
         timeDisplay.innerText = `${mins}:${secs}`;
 
+        // バッチ進行
         const badgeLevel = Math.min(Math.floor(delta / 30), 4);
         playerBadgePercent = badgeLevel * 25;
         badgeDisplay.innerText = `+${playerBadgePercent}%`;
         const nextIn = 30 - Math.floor(delta % 30);
         badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
 
+        // 攻撃発射
         const initialDelay = parseFloat(setDelay.value);
         const attackInterval = parseFloat(setIntervalInput.value);
 
@@ -1051,14 +1103,25 @@
             }
         }
 
-        if (time - lastDropTime > 800) {
-            if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
-                currentPiece.y++;
-                currentPiece.lastMoveSpin = false;
-            } else {
-                lockPiece();
+        // ARE（出現遅延）の消化
+        if (areTimer > 0) {
+            areTimer -= deltaFrames;
+            if (areTimer <= 0) {
+                areTimer = 0;
+                spawnPiece();
+                lastDropTime = time;
             }
-            lastDropTime = time;
+        } else if (currentPiece) {
+            // 自然落下 (800ms)
+            if (time - lastDropTime > 800) {
+                if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
+                    currentPiece.y++;
+                    currentPiece.lastMoveSpin = false;
+                } else {
+                    lockPiece();
+                }
+                lastDropTime = time;
+            }
         }
 
         draw();
@@ -1088,14 +1151,19 @@
         backlogGarbage = 0;
         b2b = false;
         combo = -1;
+        areTimer = 0;
         canceledDisplay.innerText = '0';
         initialDelayPassed = false;
         playerBadgePercent = 0;
+
+        dasState = { dir: 0, frames: 0, arrFrames: 0 };
+        keyState = { left: false, right: false, softDrop: false };
 
         updateGarbageGauge();
         spawnPiece();
 
         startTime = performance.now();
+        lastTime = startTime;
         lastDropTime = startTime;
         lastAttackTime = 0;
     }
@@ -1151,7 +1219,6 @@
         renderConfigTable();
     }
 
-    // キー割り当てイベントリスナー
     window.addEventListener('keydown', e => {
         if (!listeningActionId) return;
         e.preventDefault();
@@ -1162,7 +1229,6 @@
         renderConfigTable();
     });
 
-    // パッド割り当て監視
     window.setInterval(() => {
         if (!listeningActionId) return;
         const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -1183,7 +1249,7 @@
         }
     }, 50);
 
-    // スタート
+    // 初期起動
     resetGame();
     requestAnimationFrame(update);
 </script>
