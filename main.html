@@ -51,7 +51,7 @@
 
         header {
             width: 100%;
-            max-width: 920px;
+            max-width: 940px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -99,8 +99,8 @@
         .game-wrapper {
             display: flex;
             align-items: flex-start;
-            gap: 18px;
-            margin-top: 12px;
+            gap: 16px;
+            margin-top: 10px;
         }
 
         .panel {
@@ -116,7 +116,7 @@
 
         .panel-label {
             font-family: 'Orbitron', sans-serif;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: #8da2b5;
             letter-spacing: 1px;
             margin-bottom: 6px;
@@ -189,18 +189,20 @@
         }
 
         .settings-panel {
-            width: 200px;
-            font-size: 0.8rem;
+            width: 220px;
+            font-size: 0.75rem;
+            max-height: 480px;
+            overflow-y: auto;
         }
 
         .setting-group {
             width: 100%;
-            margin-bottom: 10px;
+            margin-bottom: 7px;
         }
 
         .setting-group label {
             display: block;
-            margin-bottom: 3px;
+            margin-bottom: 2px;
             color: #a4b3c6;
         }
 
@@ -229,7 +231,7 @@
 
         .btn-ui {
             width: 100%;
-            padding: 7px;
+            padding: 6px;
             background: transparent;
             border: 1px solid var(--cyan);
             color: var(--cyan);
@@ -238,7 +240,7 @@
             border-radius: 4px;
             cursor: pointer;
             transition: all 0.2s;
-            margin-top: 5px;
+            margin-top: 4px;
         }
 
         .btn-ui:hover {
@@ -309,7 +311,7 @@
     </header>
 
     <div class="game-wrapper">
-        <!-- 左：HOLD & バッチ -->
+        
         <div>
             <div class="panel">
                 <div class="panel-label">HOLD</div>
@@ -325,7 +327,7 @@
             <div class="action-log" id="action-log"></div>
         </div>
 
-        <!-- 中央：12Lメーター & 盤面 -->
+        
         <div class="board-container">
             <div class="garbage-gauge-wrapper">
                 <div class="garbage-count" id="garbage-num"></div>
@@ -334,7 +336,7 @@
             <canvas id="board-canvas" width="240" height="480"></canvas>
         </div>
 
-        <!-- 右：NEXT & 設定 -->
+        
         <div style="display:flex; flex-direction:column; gap:8px;">
             <div class="panel">
                 <div class="panel-label">NEXT (6)</div>
@@ -343,6 +345,22 @@
 
             <div class="panel settings-panel">
                 <div class="panel-label">SETTINGS</div>
+                
+                <div class="setting-group">
+                    <label>DAS (溜め): <span class="setting-val" id="val-das">12F</span></label>
+                    <input type="range" id="set-das" min="0" max="20" step="1" value="12">
+                </div>
+                <div class="setting-group">
+                    <label>ARR (移動間隔): <span class="setting-val" id="val-arr">2F</span></label>
+                    <input type="range" id="set-arr" min="0" max="10" step="1" value="2">
+                </div>
+                <div class="setting-group">
+                    <label>ARE (出現硬直): <span class="setting-val" id="val-are">6F</span></label>
+                    <input type="range" id="set-are" min="0" max="20" step="1" value="6">
+                </div>
+
+                <hr style="border:0; border-top:1px solid #232c3d; margin:6px 0;">
+
                 <div class="setting-group">
                     <label>攻撃間隔: <span class="setting-val" id="val-interval">3.0s</span></label>
                     <input type="range" id="set-interval" min="0.5" max="10.0" step="0.5" value="3.0">
@@ -353,7 +371,7 @@
                 </div>
                 <div class="setting-group">
                     <label>攻撃タイプ:</label>
-                    <select id="attack-mode" style="width:100%; background:#161922; color:#fff; border:1px solid #333; padding:3px; border-radius:3px;">
+                    <select id="attack-mode" style="width:100%; background:#161922; color:#fff; border:1px solid #333; padding:2px; border-radius:3px;">
                         <option value="all">全種類ランダム</option>
                         <option value="pc">パーフェクトクリア (10L)</option>
                         <option value="t2x">2倍Tスピン / 2倍テトリス</option>
@@ -366,7 +384,7 @@
         </div>
     </div>
 
-    <!-- キーコンフィグモーダル -->
+    
     <div class="modal" id="config-modal" style="width:360px;">
         <h2 style="color:var(--cyan);">KEY CONFIG</h2>
         <div style="font-size:0.75rem; color:#788699; margin-bottom:12px; text-align:center;">
@@ -379,7 +397,7 @@
         </div>
     </div>
 
-    <!-- ゲームオーバー画面 -->
+    
     <div class="modal" id="game-over-modal" style="border-color:var(--magenta); text-align:center;">
         <h2 style="color:var(--magenta);">DEFENSE FAILED</h2>
         <p id="game-over-stats" style="margin-bottom: 20px; color:#a4b3c6; line-height: 1.6;"></p>
@@ -392,13 +410,7 @@
     const BLOCK = 24;
     const MAX_PENDING_GARBAGE = 12;
 
-    /* -------------------------------------------------------------
-       フレーム定義（60FPS基準）
-    ------------------------------------------------------------- */
     const FRAME_MS = 1000 / 60;
-    const DAS_FRAMES = 12;        // 12F (200ms)
-    const ARR_FRAMES = 2;         // 2F  (33.3ms)
-    const ARE_FRAMES = 6;         // 6F  (100ms)
     const LOCK_DELAY_FRAMES = 30; // 30F (500ms)
     const MAX_LOCK_RESETS = 15;   // Move Reset 15回
 
@@ -507,12 +519,23 @@
     const statsText = document.getElementById('game-over-stats');
     const padStatus = document.getElementById('pad-status');
 
+    
+    const setDas = document.getElementById('set-das');
+    const setArr = document.getElementById('set-arr');
+    const setAre = document.getElementById('set-are');
+    const valDas = document.getElementById('val-das');
+    const valArr = document.getElementById('val-arr');
+    const valAre = document.getElementById('val-are');
+
     const setDelay = document.getElementById('set-delay');
     const setIntervalInput = document.getElementById('set-interval');
     const valDelay = document.getElementById('val-delay');
     const valInterval = document.getElementById('val-interval');
     const attackMode = document.getElementById('attack-mode');
 
+    setDas.oninput = () => valDas.innerText = setDas.value + 'F';
+    setArr.oninput = () => valArr.innerText = setArr.value + 'F';
+    setAre.oninput = () => valAre.innerText = setAre.value + 'F';
     setDelay.oninput = () => valDelay.innerText = parseFloat(setDelay.value).toFixed(1) + 's';
     setIntervalInput.oninput = () => valInterval.innerText = parseFloat(setIntervalInput.value).toFixed(1) + 's';
 
@@ -560,6 +583,7 @@
         return bag.shift();
     }
 
+    
     function spawnPiece() {
         while (nextQueue.length < 6) nextQueue.push(getNext());
         const type = nextQueue.shift();
@@ -568,7 +592,7 @@
         currentPiece = {
             type: type,
             rot: 0,
-            x: type === 'O' ? 4 : 3,
+            x: 3,
             y: type === 'I' ? -1 : 0,
             lastMoveSpin: false
         };
@@ -708,7 +732,6 @@
                 attack = Math.ceil(attack * multiplier);
             }
 
-            // 相殺
             if (attack > 0 && (activePendingGarbage > 0 || backlogGarbage > 0)) {
                 let cancelAmount = 0;
                 if (activePendingGarbage > 0) {
@@ -738,7 +761,15 @@
 
         updateGarbageGauge();
         currentPiece = null;
-        areTimer = ARE_FRAMES;
+
+        
+        const userAre = parseInt(setAre.value, 10);
+        if (userAre > 0) {
+            areTimer = userAre;
+        } else {
+            areTimer = 0;
+            spawnPiece();
+        }
     }
 
     function refillActiveGarbage() {
@@ -760,15 +791,12 @@
         }
     }
 
-    /* -------------------------------------------------------------
-       相手からの攻撃ロジック（Tスピン＆テトリスを2倍火力に統一）
-    ------------------------------------------------------------- */
     const T2X_ATTACKS = [
-        { name: '2x T-SPIN SINGLE', lines: 4 },  // 2L × 2
-        { name: '2x T-SPIN DOUBLE', lines: 8 },  // 4L × 2
-        { name: '2x TETRIS', lines: 8 },         // 4L × 2 (通常テトリス2倍)
-        { name: '2x B2B TETRIS', lines: 10 },    // 5L × 2 (B2Bテトリス2倍)
-        { name: '2x T-SPIN TRIPLE', lines: 12 }  // 6L × 2
+        { name: '2x T-SPIN SINGLE', lines: 4 },
+        { name: '2x T-SPIN DOUBLE', lines: 8 },
+        { name: '2x TETRIS', lines: 8 },
+        { name: '2x B2B TETRIS', lines: 10 },
+        { name: '2x T-SPIN TRIPLE', lines: 12 }
     ];
 
     function receiveIncomingGarbage() {
@@ -786,7 +814,6 @@
             incoming = Math.floor(Math.random() * 20) + 1;
             showLog(`INCOMING: DIRECT (${incoming}L)`);
         } else {
-            // all random
             const pick = Math.random();
             if (pick < 0.25) {
                 incoming = 10;
@@ -832,17 +859,20 @@
         if (!canHold || areTimer > 0 || !currentPiece) return;
         canHold = false;
         const currentType = currentPiece.type;
+        const userAre = parseInt(setAre.value, 10);
+
         if (holdType === null) {
             holdType = currentType;
             currentPiece = null;
-            areTimer = ARE_FRAMES;
+            if (userAre > 0) areTimer = userAre;
+            else spawnPiece();
         } else {
             const temp = holdType;
             holdType = currentType;
             currentPiece = {
                 type: temp,
                 rot: 0,
-                x: temp === 'O' ? 4 : 3,
+                x: 3,
                 y: temp === 'I' ? -1 : 0,
                 lastMoveSpin: false
             };
@@ -852,24 +882,32 @@
     }
 
     function moveLeft() {
-        if (!currentPiece || areTimer > 0) return;
+        if (!currentPiece || areTimer > 0) return false;
         if (!checkCollision(currentPiece.x - 1, currentPiece.y, currentPiece.rot)) {
             currentPiece.x--;
             currentPiece.lastMoveSpin = false;
             tryResetLockDelay();
+            return true;
         }
+        return false;
     }
 
     function moveRight() {
-        if (!currentPiece || areTimer > 0) return;
+        if (!currentPiece || areTimer > 0) return false;
         if (!checkCollision(currentPiece.x + 1, currentPiece.y, currentPiece.rot)) {
             currentPiece.x++;
             currentPiece.lastMoveSpin = false;
             tryResetLockDelay();
+            return true;
         }
+        return false;
     }
 
+    
     function updateMovement(deltaFrames) {
+        const userDas = parseInt(setDas.value, 10);
+        const userArr = parseInt(setArr.value, 10);
+
         let targetDir = 0;
         if (keyState.left && !keyState.right) targetDir = -1;
         else if (keyState.right && !keyState.left) targetDir = 1;
@@ -881,14 +919,24 @@
                 dasState.arrFrames = 0;
                 if (targetDir === -1) moveLeft();
                 else moveRight();
+
+                // DAS=0Fの場合は初速からARRへ突入
+                if (userDas === 0) {
+                    dasState.frames = 1;
+                }
             } else {
                 dasState.frames += deltaFrames;
-                if (dasState.frames >= DAS_FRAMES) {
-                    dasState.arrFrames += deltaFrames;
-                    while (dasState.arrFrames >= ARR_FRAMES) {
-                        if (targetDir === -1) moveLeft();
-                        else moveRight();
-                        dasState.arrFrames -= ARR_FRAMES;
+                if (dasState.frames >= userDas) {
+                    
+                    if (userArr === 0) {
+                        while (targetDir === -1 ? moveLeft() : moveRight());
+                    } else {
+                        dasState.arrFrames += deltaFrames;
+                        while (dasState.arrFrames >= userArr) {
+                            const moved = targetDir === -1 ? moveLeft() : moveRight();
+                            dasState.arrFrames -= userArr;
+                            if (!moved) break;
+                        }
                     }
                 }
             }
