@@ -168,10 +168,9 @@
             box-shadow: 0 0 20px rgba(0, 243, 255, 0.15);
         }
 
-        /* 開始前待機オーバーレイ */
         .ready-overlay {
             position: absolute;
-            top: 0; left: 24px; /* メーター幅分オフセット */
+            top: 0; left: 24px;
             width: 240px;
             height: 480px;
             background: rgba(6, 8, 12, 0.88);
@@ -313,7 +312,6 @@
             color: #08090d;
         }
 
-        /* モーダル汎用 */
         .modal {
             position: absolute;
             top: 50%; left: 50%;
@@ -363,7 +361,6 @@
         }
         @keyframes blink { 50% { opacity: 0.4; } }
 
-        /* 入力テスターUI */
         .tester-box {
             background: #131720;
             border: 1px solid #2d3748;
@@ -550,9 +547,7 @@
             <div style="color:#8da2b5; margin-bottom:4px;">PAD DEVICE: <span id="test-pad-name" style="color:#fff;">NONE</span></div>
             <div style="color:#8da2b5; margin-bottom:8px;">KEYBOARD: <span id="test-key-name" style="color:var(--cyan);">NONE</span></div>
             <div style="color:#8da2b5;">STICK (L): <span id="test-stick-val" style="color:#fff;">X: 0.00, Y: 0.00</span></div>
-            <div class="btn-grid" id="test-btn-grid">
-                <!-- JSでボタン0〜15のインジケーターを生成 -->
-            </div>
+            <div class="btn-grid" id="test-btn-grid"></div>
         </div>
         <button class="btn-ui" onclick="closeTesterModal()">CLOSE</button>
     </div>
@@ -717,7 +712,6 @@
     bindSetting('range-interval', 'num-interval', 'label-interval', 's', v => parseFloat(v).toFixed(1) + 's');
     bindSetting('range-delay', 'num-delay', 'label-delay', 's', v => parseFloat(v).toFixed(1) + 's');
 
-    // ゲーム状態: 'READY' | 'PLAYING' | 'GAMEOVER'
     let gameState = 'READY';
 
     let board = [];
@@ -764,6 +758,9 @@
         return bag.shift();
     }
 
+    /* -------------------------------------------------------------
+       スポーン処理（Block Out判定の適正化）
+    ------------------------------------------------------------- */
     function spawnPiece() {
         while (nextQueue.length < 6) nextQueue.push(getNext());
         const type = nextQueue.shift();
@@ -781,8 +778,13 @@
         lockDelayTimer = LOCK_DELAY_FRAMES;
         lockResets = 0;
 
+        // スポーン位置で重なっている場合：1段上のバッファ行で逃げられるか判定（テトナイ仕様）
         if (checkCollision(currentPiece.x, currentPiece.y, currentPiece.rot)) {
-            triggerGameOver();
+            if (currentPiece.y === 0 && !checkCollision(currentPiece.x, -1, currentPiece.rot)) {
+                currentPiece.y = -1;
+            } else {
+                triggerGameOver();
+            }
         }
     }
 
@@ -794,7 +796,9 @@
                 if (matrix[r][c]) {
                     const nx = x + c;
                     const ny = y + r;
+                    // 横壁・床判定
                     if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+                    // 盤面内ブロックとの衝突（y < 0 は空中バッファなので衝突しない）
                     if (ny >= 0 && board[ny][nx]) return true;
                 }
             }
@@ -845,23 +849,39 @@
         return count >= 3;
     }
 
+    /* -------------------------------------------------------------
+       ロック処理（致死判定：4マス全画面外のLock Outのみ死亡に緩和）
+    ------------------------------------------------------------- */
     function lockPiece() {
         if (!currentPiece) return;
         const matrix = SHAPES[currentPiece.type][currentPiece.rot];
         const isTSpin = checkTSpin();
+
+        let allAboveBoard = true;
+        const placedBlocks = [];
 
         for (let r = 0; r < matrix.length; r++) {
             for (let c = 0; c < matrix[r].length; c++) {
                 if (matrix[r][c]) {
                     const ny = currentPiece.y + r;
                     const nx = currentPiece.x + c;
-                    if (ny < 0) {
-                        triggerGameOver();
-                        return;
+                    if (ny >= 0) {
+                        allAboveBoard = false;
+                        placedBlocks.push({ x: nx, y: ny });
                     }
-                    board[ny][nx] = currentPiece.type;
                 }
             }
+        }
+
+        // 4マスすべてが画面外（y < 0）に置かれた場合のみ Lock Out でゲームオーバー
+        if (allAboveBoard) {
+            triggerGameOver();
+            return;
+        }
+
+        // 盤面内にあるマスのみ固定
+        for (const b of placedBlocks) {
+            board[b.y][b.x] = currentPiece.type;
         }
 
         let cleared = 0;
@@ -971,10 +991,7 @@
         }
     }
 
-    /* -------------------------------------------------------------
-       相手攻撃受信：技名などのログ表示を撤廃（メーター増加のみ）
-    ------------------------------------------------------------- */
-    const T2X_ATTACKS = [4, 8, 8, 10, 12]; // TSS(4), TSD(8), TET(8), B2B-TET(10), TST(12)
+    const T2X_ATTACKS = [4, 8, 8, 10, 12];
 
     function receiveIncomingGarbage() {
         const mode = attackMode.value;
@@ -1198,16 +1215,12 @@
         }
     }
 
-    /* -------------------------------------------------------------
-       Gamepad API & 入力テスター監視
-    ------------------------------------------------------------- */
     let prevPadButtons = {};
     const testPadName = document.getElementById('test-pad-name');
     const testKeyName = document.getElementById('test-key-name');
     const testStickVal = document.getElementById('test-stick-val');
     const testBtnGrid = document.getElementById('test-btn-grid');
 
-    // 0〜15のボタンインジケーター作成
     for (let i = 0; i < 16; i++) {
         const el = document.createElement('div');
         el.className = 'btn-indicator';
@@ -1230,7 +1243,6 @@
             padStatus.classList.add('connected');
             padStatus.innerText = 'PAD: ON';
 
-            // 入力テスターモーダル表示中の更新
             if (document.getElementById('tester-modal').style.display === 'block') {
                 testPadName.innerText = pad.id.substring(0, 26);
                 testStickVal.innerText = `X: ${pad.axes[0].toFixed(2)}, Y: ${pad.axes[1].toFixed(2)}`;
@@ -1243,7 +1255,6 @@
                 }
             }
 
-            // 待機中(READY)にAボタンまたはSTARTでスタート
             if (gameState === 'READY') {
                 if ((pad.buttons[0] && pad.buttons[0].pressed) || (pad.buttons[9] && pad.buttons[9].pressed)) {
                     startGame();
@@ -1296,14 +1307,11 @@
         }
     }
 
-    /* キーボード入力 */
     window.addEventListener('keydown', e => {
         if (listeningActionId) return;
 
-        // テスター用表示
         testKeyName.innerText = `${e.code} (${e.key})`;
 
-        // 待機中にSpaceで開始
         if (gameState === 'READY') {
             if (e.code === 'Space') {
                 e.preventDefault();
@@ -1337,7 +1345,6 @@
         if (e.code === controls.softDrop.code) keyState.softDrop = false;
     });
 
-    /* ゲーム開始 */
     function startGame() {
         readyOverlay.style.display = 'none';
         modal.style.display = 'none';
@@ -1457,9 +1464,6 @@
         }
     }
 
-    /* -------------------------------------------------------------
-       モーダル制御
-    ------------------------------------------------------------- */
     const configModal = document.getElementById('config-modal');
     const testerModal = document.getElementById('tester-modal');
     const configTable = document.getElementById('config-table');
@@ -1546,7 +1550,6 @@
         }
     }, 50);
 
-    // 初期化（READY待機状態で起動）
     resetGame(true);
     requestAnimationFrame(update);
 </script>
