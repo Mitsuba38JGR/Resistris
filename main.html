@@ -36,7 +36,6 @@
             position: relative;
         }
 
-        /* 背景グリッド */
         body::before {
             content: "";
             position: fixed;
@@ -82,7 +81,6 @@
             font-weight: 700;
         }
 
-        /* ゲームメインコンテナ */
         .game-wrapper {
             display: flex;
             align-items: flex-start;
@@ -90,7 +88,6 @@
             margin-top: 15px;
         }
 
-        /* 共通パネル枠 */
         .panel {
             background: var(--panel-bg);
             border: 1px solid var(--border-color);
@@ -110,16 +107,15 @@
             margin-bottom: 6px;
         }
 
-        /* 盤面エリアとお邪魔メーター */
         .board-container {
             display: flex;
             gap: 8px;
             position: relative;
         }
 
-        /* お邪魔予告メーター（テトナイ風） */
+        /* 予告お邪魔メーター（最大12ライン仕様） */
         .garbage-gauge-wrapper {
-            width: 14px;
+            width: 16px;
             height: 480px;
             background: #11141b;
             border: 1px solid #333a48;
@@ -133,19 +129,20 @@
         .garbage-bar {
             width: 100%;
             background: linear-gradient(to top, #ff0055, #ff5500);
-            box-shadow: 0 0 8px #ff0055;
-            transition: height 0.15s ease-out;
+            box-shadow: 0 0 10px #ff0055;
+            transition: height 0.12s ease-out;
         }
 
         .garbage-count {
             position: absolute;
-            top: -24px;
+            top: -26px;
             left: 50%;
             transform: translateX(-50%);
             font-family: 'Orbitron', monospace;
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             color: var(--magenta);
             font-weight: 900;
+            white-space: nowrap;
         }
 
         canvas {
@@ -156,7 +153,6 @@
             box-shadow: 0 0 20px rgba(0, 243, 255, 0.15);
         }
 
-        /* バッチ表示 */
         .badge-box {
             margin-top: 15px;
             width: 100%;
@@ -177,7 +173,6 @@
             margin-top: 4px;
         }
 
-        /* 設定パネル */
         .settings-panel {
             width: 200px;
             font-size: 0.8rem;
@@ -214,6 +209,7 @@
             justify-content: center;
             color: var(--yellow);
             text-shadow: 0 0 8px rgba(255, 230, 0, 0.5);
+            text-align: center;
         }
 
         .btn-restart {
@@ -235,7 +231,6 @@
             color: #08090d;
         }
 
-        /* ゲームオーバーモーダル */
         .game-over-modal {
             position: absolute;
             top: 50%; left: 50%;
@@ -287,7 +282,7 @@
             <div class="action-log" id="action-log"></div>
         </div>
 
-        <!-- 中央：お邪魔ゲージ & 盤面 -->
+        <!-- 中央：お邪魔メーター(最大12L) & 盤面 -->
         <div class="board-container">
             <div class="garbage-gauge-wrapper">
                 <div class="garbage-count" id="garbage-num"></div>
@@ -335,23 +330,21 @@
     </div>
 
 <script>
-    /* -------------------------------------------------------------
-       定数・テトリミノ定義 (SRS準拠)
-    ------------------------------------------------------------- */
     const COLS = 10;
     const ROWS = 20;
-    const BLOCK = 24; // 1マスのpxサイズ
+    const BLOCK = 24;
+    const MAX_PENDING_GARBAGE = 12; // 【テトナイ仕様】最大待機ライン数は12
 
     const COLORS = {
         0: 'transparent',
-        'I': '#00f3ff', // シアン
-        'O': '#ffe600', // イエロー
-        'T': '#b026ff', // パープル
-        'S': '#00ff66', // グリーン
-        'Z': '#ff0055', // レッド
-        'J': '#0066ff', // ブルー
-        'L': '#ff8800', // オレンジ
-        'G': '#4f5664'  // お邪魔グレー
+        'I': '#00f3ff',
+        'O': '#ffe600',
+        'T': '#b026ff',
+        'S': '#00ff66',
+        'Z': '#ff0055',
+        'J': '#0066ff',
+        'L': '#ff8800',
+        'G': '#4f5664'
     };
 
     const SHAPES = {
@@ -399,15 +392,13 @@
         ]
     };
 
-    // SRS 壁キックデータ (JLSTZ)
     const KICKS_JLSTZ = [
-        [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]], // 0->1
-        [[0,0], [1,0], [1,-1], [0,2], [1,2]],     // 1->2
-        [[0,0], [1,0], [1,1], [0,-2], [1,-2]],     // 2->3
-        [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]]   // 3->0
+        [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]],
+        [[0,0], [1,0], [1,-1], [0,2], [1,2]],
+        [[0,0], [1,0], [1,1], [0,-2], [1,-2]],
+        [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]]
     ];
 
-    // Canvas
     const boardCanvas = document.getElementById('board-canvas');
     const bCtx = boardCanvas.getContext('2d');
     const holdCanvas = document.getElementById('hold-canvas');
@@ -415,7 +406,6 @@
     const nextCanvas = document.getElementById('next-canvas');
     const nCtx = nextCanvas.getContext('2d');
 
-    // UI要素
     const garbageBar = document.getElementById('garbage-bar');
     const garbageNum = document.getElementById('garbage-num');
     const badgeDisplay = document.getElementById('badge-display');
@@ -426,7 +416,6 @@
     const modal = document.getElementById('game-over-modal');
     const statsText = document.getElementById('game-over-stats');
 
-    // 設定要素
     const setDelay = document.getElementById('set-delay');
     const setIntervalInput = document.getElementById('set-interval');
     const valDelay = document.getElementById('val-delay');
@@ -436,35 +425,31 @@
     setDelay.oninput = () => valDelay.innerText = parseFloat(setDelay.value).toFixed(1) + 's';
     setIntervalInput.oninput = () => valInterval.innerText = parseFloat(setIntervalInput.value).toFixed(1) + 's';
 
-    /* -------------------------------------------------------------
-       ゲーム状態管理
-    ------------------------------------------------------------- */
     let board = [];
     let bag = [];
     let nextQueue = [];
     let holdType = null;
     let canHold = true;
-
     let currentPiece = null;
     let isGameOver = false;
 
     let totalCanceled = 0;
-    let pendingGarbage = 0; // 溜まっているお邪魔ライン
+    
+    // 【テトナイお邪魔管理】
+    let activePendingGarbage = 0; // メーターに表示され、次にせり上がる待機量（最大12）
+    let backlogGarbage = 0;       // 12を超えて順番待ちしている余剰火力
+
     let b2b = false;
     let combo = -1;
 
     let startTime = 0;
-    let gameElapsedTime = 0;
     let lastDropTime = 0;
     let lastAttackTime = 0;
     let initialDelayPassed = false;
+    let playerBadgePercent = 0;
 
-    let playerBadgePercent = 0; // 0, 25, 50, 75, 100
-
-    // お邪魔穴のX位置固定用
     let currentGarbageHole = Math.floor(Math.random() * COLS);
 
-    /* 7-Bag ランダマイザー */
     function fillBag() {
         const types = ['I','O','T','S','Z','J','L'];
         for (let i = types.length - 1; i > 0; i--) {
@@ -479,7 +464,6 @@
         return bag.shift();
     }
 
-    /* ピース生成 */
     function spawnPiece() {
         while (nextQueue.length < 6) nextQueue.push(getNext());
         const type = nextQueue.shift();
@@ -488,7 +472,7 @@
         currentPiece = {
             type: type,
             rot: 0,
-            x: type === 'O' ? 4 : (type === 'I' ? 3 : 3),
+            x: type === 'O' ? 4 : 3,
             y: type === 'I' ? -1 : 0,
             lastMoveSpin: false
         };
@@ -500,7 +484,6 @@
         }
     }
 
-    /* 衝突判定 */
     function checkCollision(x, y, rot, shape = null) {
         const matrix = shape || SHAPES[currentPiece.type][rot];
         for (let r = 0; r < matrix.length; r++) {
@@ -516,14 +499,11 @@
         return false;
     }
 
-    /* SRS回転処理 */
     function rotatePiece(dir) {
         const oldRot = currentPiece.rot;
         const newRot = (oldRot + dir + 4) % 4;
-
         if (currentPiece.type === 'O') return;
 
-        // Iミノの簡易キック / その他JLSTZ
         const kicks = KICKS_JLSTZ[dir > 0 ? oldRot : newRot];
         for (let [dx, dy] of kicks) {
             const mx = dir > 0 ? dx : -dx;
@@ -538,7 +518,6 @@
         }
     }
 
-    /* T-Spin 判定 (3コーナーチェック) */
     function checkTSpin() {
         if (currentPiece.type !== 'T' || !currentPiece.lastMoveSpin) return false;
         const cx = currentPiece.x + 1;
@@ -551,12 +530,11 @@
         return count >= 3;
     }
 
-    /* ロック & ライン消去 & 火力計算 */
+    /* ロック & ライン消去 & 分割耐え処理 */
     function lockPiece() {
         const matrix = SHAPES[currentPiece.type][currentPiece.rot];
         const isTSpin = checkTSpin();
 
-        // ボードに固定
         for (let r = 0; r < matrix.length; r++) {
             for (let c = 0; c < matrix[r].length; c++) {
                 if (matrix[r][c]) {
@@ -571,7 +549,6 @@
             }
         }
 
-        // ライン消去
         let cleared = 0;
         for (let r = ROWS - 1; r >= 0; r--) {
             if (board[r].every(cell => cell !== 0)) {
@@ -582,7 +559,6 @@
             }
         }
 
-        // プレイヤー火力計算
         let attack = 0;
         let isSpecial = false;
 
@@ -602,7 +578,6 @@
                 attack = cleared - 1;
             }
 
-            // B2B
             if (isSpecial) {
                 if (b2b) attack += 1;
                 b2b = true;
@@ -610,36 +585,54 @@
                 b2b = false;
             }
 
-            // コンボボーナス
             if (combo > 0) attack += Math.min(Math.floor(combo / 2), 4);
 
-            // PC (パーフェクトクリア)
             if (board.every(row => row.every(c => c === 0))) {
                 attack += 10;
                 showLog('PERFECT CLEAR!!');
             }
 
-            // プレイヤーのバッチ補正適用 (30秒ごとに+25%)
+            // プレイヤーバッチ補正適用
             if (attack > 0) {
                 const multiplier = 1 + (playerBadgePercent / 100);
                 attack = Math.ceil(attack * multiplier);
             }
 
-            // お邪魔相殺 (Cancel)
-            if (attack > 0 && pendingGarbage > 0) {
-                const canceled = Math.min(attack, pendingGarbage);
-                pendingGarbage -= canceled;
-                attack -= canceled;
-                totalCanceled += canceled;
+            // 【お邪魔相殺ロジック】
+            // まずメーター上の12ラインから優先相殺し、余ったら後ろのバックログを削る
+            if (attack > 0 && (activePendingGarbage > 0 || backlogGarbage > 0)) {
+                let cancelAmount = 0;
+                
+                // 1. メーターのactive分を相殺
+                if (activePendingGarbage > 0) {
+                    const fromActive = Math.min(attack, activePendingGarbage);
+                    activePendingGarbage -= fromActive;
+                    attack -= fromActive;
+                    cancelAmount += fromActive;
+                }
+                // 2. 余剰攻撃でバックログを相殺
+                if (attack > 0 && backlogGarbage > 0) {
+                    const fromBacklog = Math.min(attack, backlogGarbage);
+                    backlogGarbage -= fromBacklog;
+                    attack -= fromBacklog;
+                    cancelAmount += fromBacklog;
+                }
+
+                totalCanceled += cancelAmount;
                 canceledDisplay.innerText = totalCanceled;
+
+                // メーターに空きが出たのでバックログから補充
+                refillActiveGarbage();
             }
         } else {
             combo = -1;
-            // ラインを消せなかった場合、溜まっている予告お邪魔がせり上がる（分割考慮）
-            if (pendingGarbage > 0) {
-                const riseAmount = Math.min(pendingGarbage, 8); // 1度にせり上がる最大数（テトナイ基準）
-                riseGarbage(riseAmount);
-                pendingGarbage -= riseAmount;
+            // 【分割せり上がり】
+            // ラインを消せなかった場合、メーターに溜まっているactivePendingGarbage（最大12）が一気にせり上がる
+            if (activePendingGarbage > 0) {
+                riseGarbage(activePendingGarbage);
+                activePendingGarbage = 0;
+                // せり上がって空いたメーターにバックログから最大12まで即補充
+                refillActiveGarbage();
             }
         }
 
@@ -647,9 +640,17 @@
         spawnPiece();
     }
 
-    /* お邪魔ラインせり上がり */
+    /* バックログから最大12ラインまでメーターに供給 */
+    function refillActiveGarbage() {
+        if (activePendingGarbage < MAX_PENDING_GARBAGE && backlogGarbage > 0) {
+            const need = MAX_PENDING_GARBAGE - activePendingGarbage;
+            const transfer = Math.min(need, backlogGarbage);
+            activePendingGarbage += transfer;
+            backlogGarbage -= transfer;
+        }
+    }
+
     function riseGarbage(lines) {
-        // 穴の位置をテトナイ風にたまに変える
         if (Math.random() < 0.25) currentGarbageHole = Math.floor(Math.random() * COLS);
 
         for (let i = 0; i < lines; i++) {
@@ -660,7 +661,7 @@
         }
     }
 
-    /* 相手からの攻撃ロジック */
+    /* 攻撃受信：最大12まで待機、超えた分はバックログへ */
     function receiveIncomingGarbage() {
         const mode = attackMode.value;
         let incoming = 0;
@@ -669,14 +670,13 @@
             incoming = 10;
             showLog('INCOMING: PC (10L)');
         } else if (mode === 't2x') {
-            const types = [4, 8, 8, 12]; // TSS(4), TSD(8), TETRIS(8), TST(12)
+            const types = [4, 8, 8, 12];
             incoming = types[Math.floor(Math.random() * types.length)];
             showLog(`INCOMING: BADGE 100% (${incoming}L)`);
         } else if (mode === 'random') {
             incoming = Math.floor(Math.random() * 20) + 1;
             showLog(`INCOMING: DIRECT (${incoming}L)`);
         } else {
-            // all random
             const pick = Math.random();
             if (pick < 0.3) {
                 incoming = 10;
@@ -691,18 +691,37 @@
             }
         }
 
-        pendingGarbage += incoming;
+        // 待機枠(12)に入る分と、バックログに回る分を振り分け
+        const space = MAX_PENDING_GARBAGE - activePendingGarbage;
+        if (space > 0) {
+            const toActive = Math.min(space, incoming);
+            activePendingGarbage += toActive;
+            incoming -= toActive;
+        }
+        if (incoming > 0) {
+            backlogGarbage += incoming;
+        }
+
         updateGarbageGauge();
     }
 
-    /* メーター更新 */
+    /* メーター更新（上限12ライン表示） */
     function updateGarbageGauge() {
-        garbageNum.innerText = pendingGarbage > 0 ? pendingGarbage : '';
-        const pct = Math.min((pendingGarbage / 20) * 100, 100);
+        if (activePendingGarbage > 0) {
+            if (backlogGarbage > 0) {
+                garbageNum.innerText = `${activePendingGarbage} (+${backlogGarbage})`;
+            } else {
+                garbageNum.innerText = activePendingGarbage;
+            }
+        } else {
+            garbageNum.innerText = '';
+        }
+
+        // 12ラインを100%として描画
+        const pct = Math.min((activePendingGarbage / MAX_PENDING_GARBAGE) * 100, 100);
         garbageBar.style.height = `${pct}%`;
     }
 
-    /* ログ表示 */
     let logTimer = null;
     function showLog(text) {
         actionLog.innerText = text;
@@ -710,7 +729,6 @@
         logTimer = setTimeout(() => actionLog.innerText = '', 1500);
     }
 
-    /* ホールド */
     function holdPiece() {
         if (!canHold) return;
         canHold = false;
@@ -731,14 +749,9 @@
         }
     }
 
-    /* -------------------------------------------------------------
-       描画
-    ------------------------------------------------------------- */
     function draw() {
-        // 盤面クリア
         bCtx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
 
-        // 背景グリッド描画
         bCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
         for (let r = 0; r < ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
@@ -749,7 +762,6 @@
             }
         }
 
-        // ゴーストブロック（落下予測位置）
         if (currentPiece) {
             let ghostY = currentPiece.y;
             while (!checkCollision(currentPiece.x, ghostY + 1, currentPiece.rot)) {
@@ -765,7 +777,6 @@
                 }
             }
 
-            // カレントブロック
             for (let r = 0; r < matrix.length; r++) {
                 for (let c = 0; c < matrix[r].length; c++) {
                     if (matrix[r][c] && currentPiece.y + r >= 0) {
@@ -775,11 +786,9 @@
             }
         }
 
-        // HOLD描画
         hCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
         if (holdType) drawMini(hCtx, holdType, 48, 40);
 
-        // NEXT描画 (6個)
         nCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
         for (let i = 0; i < 6; i++) {
             if (nextQueue[i]) drawMini(nCtx, nextQueue[i], 48, 24 + i * 42);
@@ -810,28 +819,21 @@
         }
     }
 
-    /* -------------------------------------------------------------
-       ゲームループ・タイマー
-    ------------------------------------------------------------- */
     function update(time = 0) {
         if (isGameOver) return;
 
         const delta = (time - startTime) / 1000;
-        gameElapsedTime = delta;
 
-        // 時間表示
         const mins = Math.floor(delta / 60).toString().padStart(2, '0');
         const secs = Math.floor(delta % 60).toString().padStart(2, '0');
         timeDisplay.innerText = `${mins}:${secs}`;
 
-        // 30秒ごとのバッチアップ処理
         const badgeLevel = Math.min(Math.floor(delta / 30), 4);
         playerBadgePercent = badgeLevel * 25;
         badgeDisplay.innerText = `+${playerBadgePercent}%`;
         const nextIn = 30 - Math.floor(delta % 30);
         badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
 
-        // 攻撃発射タイマー
         const initialDelay = parseFloat(setDelay.value);
         const attackInterval = parseFloat(setIntervalInput.value);
 
@@ -846,7 +848,6 @@
             }
         }
 
-        // 自然落下
         if (time - lastDropTime > 800) {
             if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
                 currentPiece.y++;
@@ -880,7 +881,8 @@
         canHold = true;
         isGameOver = false;
         totalCanceled = 0;
-        pendingGarbage = 0;
+        activePendingGarbage = 0;
+        backlogGarbage = 0;
         b2b = false;
         combo = -1;
         canceledDisplay.innerText = '0';
@@ -896,9 +898,6 @@
         requestAnimationFrame(update);
     }
 
-    /* -------------------------------------------------------------
-       キーボード入力操作
-    ------------------------------------------------------------- */
     window.addEventListener('keydown', e => {
         if (isGameOver) {
             if (e.key === 'r' || e.key === 'R') resetGame();
@@ -952,7 +951,6 @@
         }
     });
 
-    // 初期化スタート
     resetGame();
 </script>
 </body>
