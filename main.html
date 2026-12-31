@@ -168,6 +168,51 @@
             box-shadow: 0 0 20px rgba(0, 243, 255, 0.15);
         }
 
+        /* 開始前待機オーバーレイ */
+        .ready-overlay {
+            position: absolute;
+            top: 0; left: 24px; /* メーター幅分オフセット */
+            width: 240px;
+            height: 480px;
+            background: rgba(6, 8, 12, 0.88);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            backdrop-filter: blur(2px);
+        }
+
+        .ready-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--cyan);
+            letter-spacing: 4px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 15px var(--cyan);
+            animation: pulse 1.5s infinite alternate;
+        }
+        @keyframes pulse { 0% { opacity: 0.7; } 100% { opacity: 1; transform: scale(1.05); } }
+
+        .btn-start {
+            padding: 12px 32px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #08090d;
+            background: var(--cyan);
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 0 15px var(--cyan);
+            transition: all 0.2s;
+        }
+        .btn-start:hover {
+            transform: scale(1.06);
+            box-shadow: 0 0 25px var(--cyan);
+        }
+
         .badge-box {
             margin-top: 12px;
             width: 100%;
@@ -195,7 +240,6 @@
             overflow-y: auto;
         }
 
-        /* 設定項目・スライダー＋数値ボックスの横並び配置 */
         .setting-group {
             width: 100%;
             margin-bottom: 6px;
@@ -269,6 +313,7 @@
             color: #08090d;
         }
 
+        /* モーダル汎用 */
         .modal {
             position: absolute;
             top: 50%; left: 50%;
@@ -317,6 +362,37 @@
             animation: blink 0.8s infinite;
         }
         @keyframes blink { 50% { opacity: 0.4; } }
+
+        /* 入力テスターUI */
+        .tester-box {
+            background: #131720;
+            border: 1px solid #2d3748;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 15px;
+            font-family: monospace;
+            font-size: 0.8rem;
+        }
+        .btn-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .btn-indicator {
+            padding: 4px 6px;
+            background: #1a202c;
+            border: 1px solid #334055;
+            text-align: center;
+            border-radius: 3px;
+            color: #64748b;
+        }
+        .btn-indicator.active {
+            background: var(--cyan);
+            color: #08090d;
+            font-weight: 700;
+            box-shadow: 0 0 8px var(--cyan);
+        }
     </style>
 </head>
 <body>
@@ -355,6 +431,15 @@
                 <div class="garbage-bar" id="garbage-bar" style="height: 0%;"></div>
             </div>
             <canvas id="board-canvas" width="240" height="480"></canvas>
+
+            <!-- 開始前待機画面 -->
+            <div class="ready-overlay" id="ready-overlay">
+                <div class="ready-title">READY</div>
+                <button class="btn-start" onclick="startGame()">START GAME</button>
+                <div style="font-size:0.7rem; color:#6b7c93; margin-top:14px; text-align:center;">
+                    Press [SPACE] or [A / START]
+                </div>
+            </div>
         </div>
 
         <!-- 右：NEXT & 設定 -->
@@ -451,10 +536,25 @@
                     </select>
                 </div>
 
+                <button class="btn-ui" onclick="openTesterModal()">INPUT TEST</button>
                 <button class="btn-ui" onclick="openConfigModal()">KEY CONFIG</button>
-                <button class="btn-ui" onclick="resetGame()">RETRY (R)</button>
+                <button class="btn-ui" onclick="resetGame(true)">RETRY (R)</button>
             </div>
         </div>
+    </div>
+
+    <!-- 入力テスターモーダル -->
+    <div class="modal" id="tester-modal" style="width:380px;">
+        <h2 style="color:var(--green);">INPUT TESTER</h2>
+        <div class="tester-box">
+            <div style="color:#8da2b5; margin-bottom:4px;">PAD DEVICE: <span id="test-pad-name" style="color:#fff;">NONE</span></div>
+            <div style="color:#8da2b5; margin-bottom:8px;">KEYBOARD: <span id="test-key-name" style="color:var(--cyan);">NONE</span></div>
+            <div style="color:#8da2b5;">STICK (L): <span id="test-stick-val" style="color:#fff;">X: 0.00, Y: 0.00</span></div>
+            <div class="btn-grid" id="test-btn-grid">
+                <!-- JSでボタン0〜15のインジケーターを生成 -->
+            </div>
+        </div>
+        <button class="btn-ui" onclick="closeTesterModal()">CLOSE</button>
     </div>
 
     <!-- キーコンフィグモーダル -->
@@ -474,7 +574,7 @@
     <div class="modal" id="game-over-modal" style="border-color:var(--magenta); text-align:center;">
         <h2 style="color:var(--magenta);">DEFENSE FAILED</h2>
         <p id="game-over-stats" style="margin-bottom: 20px; color:#a4b3c6; line-height: 1.6;"></p>
-        <button class="btn-ui" style="padding:10px 24px;" onclick="resetGame()">PLAY AGAIN</button>
+        <button class="btn-ui" style="padding:10px 24px;" onclick="resetGame(false)">PLAY AGAIN</button>
     </div>
 
 <script>
@@ -589,13 +689,11 @@
     const canceledDisplay = document.getElementById('canceled-display');
     const actionLog = document.getElementById('action-log');
     const modal = document.getElementById('game-over-modal');
+    const readyOverlay = document.getElementById('ready-overlay');
     const statsText = document.getElementById('game-over-stats');
     const padStatus = document.getElementById('pad-status');
     const attackMode = document.getElementById('attack-mode');
 
-    /* -------------------------------------------------------------
-       設定値の双方向連動バインドヘルパー
-    ------------------------------------------------------------- */
     function bindSetting(rangeId, numId, labelId, unit, formatter = v => v + unit) {
         const rangeEl = document.getElementById(rangeId);
         const numEl = document.getElementById(numId);
@@ -619,13 +717,15 @@
     bindSetting('range-interval', 'num-interval', 'label-interval', 's', v => parseFloat(v).toFixed(1) + 's');
     bindSetting('range-delay', 'num-delay', 'label-delay', 's', v => parseFloat(v).toFixed(1) + 's');
 
+    // ゲーム状態: 'READY' | 'PLAYING' | 'GAMEOVER'
+    let gameState = 'READY';
+
     let board = [];
     let bag = [];
     let nextQueue = [];
     let holdType = null;
     let canHold = true;
     let currentPiece = null;
-    let isGameOver = false;
 
     let totalCanceled = 0;
     let activePendingGarbage = 0;
@@ -812,6 +912,7 @@
                 attack = Math.ceil(attack * multiplier);
             }
 
+            // 相殺
             if (attack > 0 && (activePendingGarbage > 0 || backlogGarbage > 0)) {
                 let cancelAmount = 0;
                 if (activePendingGarbage > 0) {
@@ -870,13 +971,10 @@
         }
     }
 
-    const T2X_ATTACKS = [
-        { name: '2x T-SPIN SINGLE', lines: 4 },
-        { name: '2x T-SPIN DOUBLE', lines: 8 },
-        { name: '2x TETRIS', lines: 8 },
-        { name: '2x B2B TETRIS', lines: 10 },
-        { name: '2x T-SPIN TRIPLE', lines: 12 }
-    ];
+    /* -------------------------------------------------------------
+       相手攻撃受信：技名などのログ表示を撤廃（メーター増加のみ）
+    ------------------------------------------------------------- */
+    const T2X_ATTACKS = [4, 8, 8, 10, 12]; // TSS(4), TSD(8), TET(8), B2B-TET(10), TST(12)
 
     function receiveIncomingGarbage() {
         const mode = attackMode.value;
@@ -884,27 +982,15 @@
 
         if (mode === 'pc') {
             incoming = 10;
-            showLog('INCOMING: PC (10L)');
         } else if (mode === 't2x') {
-            const atk = T2X_ATTACKS[Math.floor(Math.random() * T2X_ATTACKS.length)];
-            incoming = atk.lines;
-            showLog(`INCOMING: ${atk.name} (${incoming}L)`);
+            incoming = T2X_ATTACKS[Math.floor(Math.random() * T2X_ATTACKS.length)];
         } else if (mode === 'random') {
             incoming = Math.floor(Math.random() * 20) + 1;
-            showLog(`INCOMING: DIRECT (${incoming}L)`);
         } else {
             const pick = Math.random();
-            if (pick < 0.25) {
-                incoming = 10;
-                showLog('INCOMING: PC (10L)');
-            } else if (pick < 0.70) {
-                const atk = T2X_ATTACKS[Math.floor(Math.random() * T2X_ATTACKS.length)];
-                incoming = atk.lines;
-                showLog(`INCOMING: ${atk.name} (${incoming}L)`);
-            } else {
-                incoming = Math.floor(Math.random() * 20) + 1;
-                showLog(`INCOMING: HEAVY (${incoming}L)`);
-            }
+            if (pick < 0.25) incoming = 10;
+            else if (pick < 0.70) incoming = T2X_ATTACKS[Math.floor(Math.random() * T2X_ATTACKS.length)];
+            else incoming = Math.floor(Math.random() * 20) + 1;
         }
 
         const space = MAX_PENDING_GARBAGE - activePendingGarbage;
@@ -935,7 +1021,7 @@
     }
 
     function holdPiece() {
-        if (!canHold || areTimer > 0 || !currentPiece) return;
+        if (!canHold || areTimer > 0 || !currentPiece || gameState !== 'PLAYING') return;
         canHold = false;
         const currentType = currentPiece.type;
         const userAre = parseInt(document.getElementById('range-are').value, 10);
@@ -982,15 +1068,11 @@
         return false;
     }
 
-    /* -------------------------------------------------------------
-       DAS / ARR / SDF 移動処理
-    ------------------------------------------------------------- */
     function updateMovement(deltaFrames, dt) {
         const userDas = parseInt(document.getElementById('range-das').value, 10);
         const userArr = parseInt(document.getElementById('range-arr').value, 10);
         const userSdf = parseInt(document.getElementById('range-sdf').value, 10);
 
-        // 横移動
         let targetDir = 0;
         if (keyState.left && !keyState.right) targetDir = -1;
         else if (keyState.right && !keyState.left) targetDir = 1;
@@ -1025,16 +1107,13 @@
             dasState.arrFrames = 0;
         }
 
-        // ソフトドロップ（SDF倍率・MAX対応）
         if (keyState.softDrop && currentPiece && areTimer === 0) {
             if (userSdf >= 41) {
-                // MAX (∞): 一瞬で底まで落下（即ロックはせず猶予は残る）
                 while (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
                     currentPiece.y++;
                     currentPiece.lastMoveSpin = false;
                 }
             } else {
-                // 5x〜40x: インターバルごとの落下
                 const interval = 800 / userSdf;
                 softDropTimer += dt;
                 while (softDropTimer >= interval) {
@@ -1063,7 +1142,7 @@
             }
         }
 
-        if (currentPiece && areTimer === 0) {
+        if (currentPiece && areTimer === 0 && gameState === 'PLAYING') {
             let ghostY = currentPiece.y;
             while (!checkCollision(currentPiece.x, ghostY + 1, currentPiece.rot)) ghostY++;
             
@@ -1119,7 +1198,23 @@
         }
     }
 
+    /* -------------------------------------------------------------
+       Gamepad API & 入力テスター監視
+    ------------------------------------------------------------- */
     let prevPadButtons = {};
+    const testPadName = document.getElementById('test-pad-name');
+    const testKeyName = document.getElementById('test-key-name');
+    const testStickVal = document.getElementById('test-stick-val');
+    const testBtnGrid = document.getElementById('test-btn-grid');
+
+    // 0〜15のボタンインジケーター作成
+    for (let i = 0; i < 16; i++) {
+        const el = document.createElement('div');
+        el.className = 'btn-indicator';
+        el.id = `test-b-${i}`;
+        el.innerText = `B${i}`;
+        testBtnGrid.appendChild(el);
+    }
 
     function pollGamepad() {
         const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -1134,6 +1229,29 @@
         if (pad) {
             padStatus.classList.add('connected');
             padStatus.innerText = 'PAD: ON';
+
+            // 入力テスターモーダル表示中の更新
+            if (document.getElementById('tester-modal').style.display === 'block') {
+                testPadName.innerText = pad.id.substring(0, 26);
+                testStickVal.innerText = `X: ${pad.axes[0].toFixed(2)}, Y: ${pad.axes[1].toFixed(2)}`;
+                for (let b = 0; b < 16; b++) {
+                    const btnEl = document.getElementById(`test-b-${b}`);
+                    if (btnEl) {
+                        if (pad.buttons[b] && pad.buttons[b].pressed) btnEl.classList.add('active');
+                        else btnEl.classList.remove('active');
+                    }
+                }
+            }
+
+            // 待機中(READY)にAボタンまたはSTARTでスタート
+            if (gameState === 'READY') {
+                if ((pad.buttons[0] && pad.buttons[0].pressed) || (pad.buttons[9] && pad.buttons[9].pressed)) {
+                    startGame();
+                    return;
+                }
+            }
+
+            if (gameState !== 'PLAYING') return;
 
             const deadzone = 0.45;
             const stickLeft = pad.axes[0] < -deadzone;
@@ -1167,16 +1285,34 @@
             checkTrigger('rotR', () => rotatePiece(1));
             checkTrigger('rotL', () => rotatePiece(-1));
             checkTrigger('hold', () => holdPiece());
-            checkTrigger('restart', () => resetGame());
+            checkTrigger('restart', () => resetGame(false));
 
         } else {
             padStatus.classList.remove('connected');
             padStatus.innerText = 'PAD: OFF';
+            if (document.getElementById('tester-modal').style.display === 'block') {
+                testPadName.innerText = 'NONE';
+            }
         }
     }
 
+    /* キーボード入力 */
     window.addEventListener('keydown', e => {
         if (listeningActionId) return;
+
+        // テスター用表示
+        testKeyName.innerText = `${e.code} (${e.key})`;
+
+        // 待機中にSpaceで開始
+        if (gameState === 'READY') {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                startGame();
+                return;
+            }
+        }
+
+        if (gameState !== 'PLAYING') return;
 
         if (e.code === controls.left.code) keyState.left = true;
         if (e.code === controls.right.code) keyState.right = true;
@@ -1192,7 +1328,7 @@
         if (e.code === controls.rotR.code) rotatePiece(1);
         if (e.code === controls.rotL.code) rotatePiece(-1);
         if (e.code === controls.hold.code) holdPiece();
-        if (e.code === controls.restart.code) resetGame();
+        if (e.code === controls.restart.code) resetGame(false);
     });
 
     window.addEventListener('keyup', e => {
@@ -1201,64 +1337,74 @@
         if (e.code === controls.softDrop.code) keyState.softDrop = false;
     });
 
+    /* ゲーム開始 */
+    function startGame() {
+        readyOverlay.style.display = 'none';
+        modal.style.display = 'none';
+        gameState = 'PLAYING';
+        startTime = performance.now();
+        lastTime = startTime;
+        lastDropTime = startTime;
+        lastAttackTime = 0;
+        spawnPiece();
+    }
+
     function update(time = 0) {
         const dt = lastTime ? (time - lastTime) : FRAME_MS;
         lastTime = time;
         const deltaFrames = dt / FRAME_MS;
 
         pollGamepad();
-        updateMovement(deltaFrames, dt);
 
-        if (isGameOver) {
-            requestAnimationFrame(update);
-            return;
-        }
+        if (gameState === 'PLAYING') {
+            updateMovement(deltaFrames, dt);
 
-        const delta = (time - startTime) / 1000;
+            const delta = (time - startTime) / 1000;
 
-        const mins = Math.floor(delta / 60).toString().padStart(2, '0');
-        const secs = Math.floor(delta % 60).toString().padStart(2, '0');
-        timeDisplay.innerText = `${mins}:${secs}`;
+            const mins = Math.floor(delta / 60).toString().padStart(2, '0');
+            const secs = Math.floor(delta % 60).toString().padStart(2, '0');
+            timeDisplay.innerText = `${mins}:${secs}`;
 
-        const badgeLevel = Math.min(Math.floor(delta / 30), 4);
-        playerBadgePercent = badgeLevel * 25;
-        badgeDisplay.innerText = `+${playerBadgePercent}%`;
-        const nextIn = 30 - Math.floor(delta % 30);
-        badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
+            const badgeLevel = Math.min(Math.floor(delta / 30), 4);
+            playerBadgePercent = badgeLevel * 25;
+            badgeDisplay.innerText = `+${playerBadgePercent}%`;
+            const nextIn = 30 - Math.floor(delta % 30);
+            badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
 
-        const initialDelay = parseFloat(document.getElementById('range-delay').value);
-        const attackInterval = parseFloat(document.getElementById('range-interval').value);
+            const initialDelay = parseFloat(document.getElementById('range-delay').value);
+            const attackInterval = parseFloat(document.getElementById('range-interval').value);
 
-        if (delta >= initialDelay) {
-            if (!initialDelayPassed) {
-                initialDelayPassed = true;
-                lastAttackTime = delta;
-                receiveIncomingGarbage();
-            } else if (delta - lastAttackTime >= attackInterval) {
-                lastAttackTime = delta;
-                receiveIncomingGarbage();
-            }
-        }
-
-        if (areTimer > 0) {
-            areTimer -= deltaFrames;
-            if (areTimer <= 0) {
-                areTimer = 0;
-                spawnPiece();
-                lastDropTime = time;
-            }
-        } else if (currentPiece) {
-            const isGrounded = checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot);
-            if (isGrounded) {
-                lockDelayTimer -= deltaFrames;
-                if (lockDelayTimer <= 0) {
-                    lockPiece();
+            if (delta >= initialDelay) {
+                if (!initialDelayPassed) {
+                    initialDelayPassed = true;
+                    lastAttackTime = delta;
+                    receiveIncomingGarbage();
+                } else if (delta - lastAttackTime >= attackInterval) {
+                    lastAttackTime = delta;
+                    receiveIncomingGarbage();
                 }
-            } else {
-                if (time - lastDropTime > 800) {
-                    currentPiece.y++;
-                    currentPiece.lastMoveSpin = false;
+            }
+
+            if (areTimer > 0) {
+                areTimer -= deltaFrames;
+                if (areTimer <= 0) {
+                    areTimer = 0;
+                    spawnPiece();
                     lastDropTime = time;
+                }
+            } else if (currentPiece) {
+                const isGrounded = checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot);
+                if (isGrounded) {
+                    lockDelayTimer -= deltaFrames;
+                    if (lockDelayTimer <= 0) {
+                        lockPiece();
+                    }
+                } else {
+                    if (time - lastDropTime > 800) {
+                        currentPiece.y++;
+                        currentPiece.lastMoveSpin = false;
+                        lastDropTime = time;
+                    }
                 }
             }
         }
@@ -1268,7 +1414,7 @@
     }
 
     function triggerGameOver() {
-        isGameOver = true;
+        gameState = 'GAMEOVER';
         modal.style.display = 'block';
         statsText.innerHTML = `
             生存時間: <b>${timeDisplay.innerText}</b><br>
@@ -1277,14 +1423,14 @@
         `;
     }
 
-    function resetGame() {
+    function resetGame(toReady = false) {
         modal.style.display = 'none';
         board = Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
         bag = [];
         nextQueue = [];
         holdType = null;
         canHold = true;
-        isGameOver = false;
+        currentPiece = null;
         totalCanceled = 0;
         activePendingGarbage = 0;
         backlogGarbage = 0;
@@ -1293,6 +1439,7 @@
         areTimer = 0;
         softDropTimer = 0;
         canceledDisplay.innerText = '0';
+        timeDisplay.innerText = '00:00';
         initialDelayPassed = false;
         playerBadgePercent = 0;
 
@@ -1300,17 +1447,30 @@
         keyState = { left: false, right: false, softDrop: false };
 
         updateGarbageGauge();
-        spawnPiece();
+        while (nextQueue.length < 6) nextQueue.push(getNext());
 
-        startTime = performance.now();
-        lastTime = startTime;
-        lastDropTime = startTime;
-        lastAttackTime = 0;
+        if (toReady) {
+            gameState = 'READY';
+            readyOverlay.style.display = 'flex';
+        } else {
+            startGame();
+        }
     }
 
+    /* -------------------------------------------------------------
+       モーダル制御
+    ------------------------------------------------------------- */
     const configModal = document.getElementById('config-modal');
+    const testerModal = document.getElementById('tester-modal');
     const configTable = document.getElementById('config-table');
     let listeningActionId = null;
+
+    function openTesterModal() {
+        testerModal.style.display = 'block';
+    }
+    function closeTesterModal() {
+        testerModal.style.display = 'none';
+    }
 
     function renderConfigTable() {
         configTable.innerHTML = '';
@@ -1386,7 +1546,8 @@
         }
     }, 50);
 
-    resetGame();
+    // 初期化（READY待機状態で起動）
+    resetGame(true);
     requestAnimationFrame(update);
 </script>
 </body>
