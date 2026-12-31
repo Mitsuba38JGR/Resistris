@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>耐えテト - PRACTICE</title>
+    <title>耐えテト</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap');
 
@@ -356,7 +356,7 @@
                     <select id="attack-mode" style="width:100%; background:#161922; color:#fff; border:1px solid #333; padding:3px; border-radius:3px;">
                         <option value="all">全種類ランダム</option>
                         <option value="pc">パーフェクトクリア (10L)</option>
-                        <option value="t2x">2倍Tスピン/テトリス</option>
+                        <option value="t2x">2倍Tスピン / 2倍テトリス</option>
                         <option value="random">1~20L 純粋ランダム</option>
                     </select>
                 </div>
@@ -395,12 +395,12 @@
     /* -------------------------------------------------------------
        フレーム定義（60FPS基準）
     ------------------------------------------------------------- */
-    const FRAME_MS = 1000 / 60;   // 16.666ms
+    const FRAME_MS = 1000 / 60;
     const DAS_FRAMES = 12;        // 12F (200ms)
     const ARR_FRAMES = 2;         // 2F  (33.3ms)
-    const ARE_FRAMES = 6;         // 6F  (100ms: 出現硬直)
-    const LOCK_DELAY_FRAMES = 30; // 30F (500ms: 接地猶予)
-    const MAX_LOCK_RESETS = 15;   // Move Reset 最大15回
+    const ARE_FRAMES = 6;         // 6F  (100ms)
+    const LOCK_DELAY_FRAMES = 30; // 30F (500ms)
+    const MAX_LOCK_RESETS = 15;   // Move Reset 15回
 
     const COLORS = {
         0: 'transparent',
@@ -539,12 +539,10 @@
     let playerBadgePercent = 0;
     let currentGarbageHole = Math.floor(Math.random() * COLS);
 
-    // ARE & Lock Delay 管理
     let areTimer = 0;
     let lockDelayTimer = LOCK_DELAY_FRAMES;
     let lockResets = 0;
 
-    // DAS / ARR
     let keyState = { left: false, right: false, softDrop: false };
     let dasState = { dir: 0, frames: 0, arrFrames: 0 };
 
@@ -600,10 +598,8 @@
         return false;
     }
 
-    /* Move Reset（接地中の猶予延長リセット処理） */
     function tryResetLockDelay() {
         if (!currentPiece) return;
-        // 接地している場合のみリセットを消費してタイマー回復
         if (checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
             if (lockResets < MAX_LOCK_RESETS) {
                 lockDelayTimer = LOCK_DELAY_FRAMES;
@@ -742,7 +738,7 @@
 
         updateGarbageGauge();
         currentPiece = null;
-        areTimer = ARE_FRAMES; // ARE（6F）へ
+        areTimer = ARE_FRAMES;
     }
 
     function refillActiveGarbage() {
@@ -764,6 +760,17 @@
         }
     }
 
+    /* -------------------------------------------------------------
+       相手からの攻撃ロジック（Tスピン＆テトリスを2倍火力に統一）
+    ------------------------------------------------------------- */
+    const T2X_ATTACKS = [
+        { name: '2x T-SPIN SINGLE', lines: 4 },  // 2L × 2
+        { name: '2x T-SPIN DOUBLE', lines: 8 },  // 4L × 2
+        { name: '2x TETRIS', lines: 8 },         // 4L × 2 (通常テトリス2倍)
+        { name: '2x B2B TETRIS', lines: 10 },    // 5L × 2 (B2Bテトリス2倍)
+        { name: '2x T-SPIN TRIPLE', lines: 12 }  // 6L × 2
+    ];
+
     function receiveIncomingGarbage() {
         const mode = attackMode.value;
         let incoming = 0;
@@ -772,21 +779,22 @@
             incoming = 10;
             showLog('INCOMING: PC (10L)');
         } else if (mode === 't2x') {
-            const types = [4, 8, 8, 12];
-            incoming = types[Math.floor(Math.random() * types.length)];
-            showLog(`INCOMING: BADGE 100% (${incoming}L)`);
+            const atk = T2X_ATTACKS[Math.floor(Math.random() * T2X_ATTACKS.length)];
+            incoming = atk.lines;
+            showLog(`INCOMING: ${atk.name} (${incoming}L)`);
         } else if (mode === 'random') {
             incoming = Math.floor(Math.random() * 20) + 1;
             showLog(`INCOMING: DIRECT (${incoming}L)`);
         } else {
+            // all random
             const pick = Math.random();
-            if (pick < 0.3) {
+            if (pick < 0.25) {
                 incoming = 10;
                 showLog('INCOMING: PC (10L)');
-            } else if (pick < 0.65) {
-                const t2xList = [4, 8, 8, 12];
-                incoming = t2xList[Math.floor(Math.random() * t2xList.length)];
-                showLog(`INCOMING: BADGE 100% (${incoming}L)`);
+            } else if (pick < 0.70) {
+                const atk = T2X_ATTACKS[Math.floor(Math.random() * T2X_ATTACKS.length)];
+                incoming = atk.lines;
+                showLog(`INCOMING: ${atk.name} (${incoming}L)`);
             } else {
                 incoming = Math.floor(Math.random() * 20) + 1;
                 showLog(`INCOMING: HEAVY (${incoming}L)`);
@@ -890,7 +898,6 @@
             dasState.arrFrames = 0;
         }
 
-        // ソフトドロップ
         if (keyState.softDrop && currentPiece && areTimer === 0) {
             if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
                 currentPiece.y++;
@@ -1007,7 +1014,6 @@
                 }
             };
 
-            // ハードドロップ（即時固定）
             checkTrigger('hardDrop', () => {
                 if (currentPiece && areTimer === 0) {
                     while (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) currentPiece.y++;
@@ -1051,9 +1057,6 @@
         if (e.code === controls.softDrop.code) keyState.softDrop = false;
     });
 
-    /* -------------------------------------------------------------
-       ゲームループ（Lock Delay 30Fの判定）
-    ------------------------------------------------------------- */
     function update(time = 0) {
         const dt = lastTime ? (time - lastTime) : FRAME_MS;
         lastTime = time;
@@ -1079,7 +1082,6 @@
         const nextIn = 30 - Math.floor(delta % 30);
         badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
 
-        // 攻撃発射タイマー
         const initialDelay = parseFloat(setDelay.value);
         const attackInterval = parseFloat(setIntervalInput.value);
 
@@ -1094,7 +1096,6 @@
             }
         }
 
-        // ARE（出現遅延）消化
         if (areTimer > 0) {
             areTimer -= deltaFrames;
             if (areTimer <= 0) {
@@ -1103,7 +1104,6 @@
                 lastDropTime = time;
             }
         } else if (currentPiece) {
-            // 接地チェックと Lock Delay（30F）の進行
             const isGrounded = checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot);
             if (isGrounded) {
                 lockDelayTimer -= deltaFrames;
@@ -1111,7 +1111,6 @@
                     lockPiece();
                 }
             } else {
-                // 空中にいる間は自然落下
                 if (time - lastDropTime > 800) {
                     currentPiece.y++;
                     currentPiece.lastMoveSpin = false;
@@ -1164,9 +1163,6 @@
         lastAttackTime = 0;
     }
 
-    /* -------------------------------------------------------------
-       キーコンフィグ UI 処理
-    ------------------------------------------------------------- */
     const configModal = document.getElementById('config-modal');
     const configTable = document.getElementById('config-table');
     let listeningActionId = null;
