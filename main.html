@@ -1,16 +1,959 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>耐えテト</title>
-  <style>
-    
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>耐えテト</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap');
+
+        :root {
+            --cyan: #00f3ff;
+            --magenta: #ff0055;
+            --yellow: #ffe600;
+            --bg-dark: #08090d;
+            --panel-bg: rgba(16, 20, 28, 0.85);
+            --border-color: rgba(0, 243, 255, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            min-height: 100vh;
+            background-color: var(--bg-dark);
+            color: #e0f8ff;
+            font-family: 'Zen Kaku Gothic New', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 背景グリッド */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(8, 9, 13, 0.85), rgba(8, 9, 13, 0.95)),
+                linear-gradient(rgba(0, 243, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.1) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            z-index: -1;
+        }
+
+        header {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(14, 16, 22, 0.6);
+            backdrop-filter: blur(4px);
+        }
+
+        .title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            color: var(--cyan);
+            text-shadow: 0 0 10px var(--cyan);
+        }
+
+        .top-stats {
+            display: flex;
+            gap: 25px;
+            font-family: 'Orbitron', monospace;
+            font-size: 0.95rem;
+        }
+
+        .stat-item span {
+            color: var(--cyan);
+            font-weight: 700;
+        }
+
+        /* ゲームメインコンテナ */
+        .game-wrapper {
+            display: flex;
+            align-items: flex-start;
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        /* 共通パネル枠 */
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 12px;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .panel-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.75rem;
+            color: #8da2b5;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+
+        /* 盤面エリアとお邪魔メーター */
+        .board-container {
+            display: flex;
+            gap: 8px;
+            position: relative;
+        }
+
+        /* お邪魔予告メーター（テトナイ風） */
+        .garbage-gauge-wrapper {
+            width: 14px;
+            height: 480px;
+            background: #11141b;
+            border: 1px solid #333a48;
+            border-radius: 3px;
+            display: flex;
+            flex-direction: column-reverse;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .garbage-bar {
+            width: 100%;
+            background: linear-gradient(to top, #ff0055, #ff5500);
+            box-shadow: 0 0 8px #ff0055;
+            transition: height 0.15s ease-out;
+        }
+
+        .garbage-count {
+            position: absolute;
+            top: -24px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Orbitron', monospace;
+            font-size: 0.8rem;
+            color: var(--magenta);
+            font-weight: 900;
+        }
+
+        canvas {
+            display: block;
+            background: rgba(6, 8, 12, 0.95);
+            border: 2px solid var(--border-color);
+            border-radius: 4px;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.15);
+        }
+
+        /* バッチ表示 */
+        .badge-box {
+            margin-top: 15px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .badge-val {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 900;
+            color: var(--yellow);
+            text-shadow: 0 0 10px rgba(255, 230, 0, 0.6);
+        }
+
+        .badge-timer {
+            font-size: 0.75rem;
+            color: #7b889b;
+            margin-top: 4px;
+        }
+
+        /* 設定パネル */
+        .settings-panel {
+            width: 200px;
+            font-size: 0.8rem;
+        }
+
+        .setting-group {
+            width: 100%;
+            margin-bottom: 12px;
+        }
+
+        .setting-group label {
+            display: block;
+            margin-bottom: 4px;
+            color: #a4b3c6;
+        }
+
+        .setting-group input[type="range"] {
+            width: 100%;
+            accent-color: var(--cyan);
+        }
+
+        .setting-val {
+            font-family: 'Orbitron', monospace;
+            color: var(--cyan);
+            float: right;
+        }
+
+        .action-log {
+            font-family: 'Orbitron', monospace;
+            font-size: 0.85rem;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--yellow);
+            text-shadow: 0 0 8px rgba(255, 230, 0, 0.5);
+        }
+
+        .btn-restart {
+            width: 100%;
+            padding: 8px;
+            background: transparent;
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 5px;
+        }
+
+        .btn-restart:hover {
+            background: var(--cyan);
+            color: #08090d;
+        }
+
+        /* ゲームオーバーモーダル */
+        .game-over-modal {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10, 12, 16, 0.95);
+            border: 2px solid var(--magenta);
+            box-shadow: 0 0 30px rgba(255, 0, 85, 0.5);
+            padding: 30px 40px;
+            text-align: center;
+            border-radius: 8px;
+            display: none;
+            z-index: 100;
+        }
+
+        .game-over-modal h2 {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--magenta);
+            font-size: 2rem;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px var(--magenta);
+        }
+    </style>
 </head>
 <body>
-  
-</body>
+
+    <header>
+        <div class="title">RESISTRIS</div>
+        <div class="top-stats">
+            <div class="stat-item">TIME: <span id="time-display">00:00</span></div>
+            <div class="stat-item">CANCELED: <span id="canceled-display">0</span>L</div>
+        </div>
+        <a href="index.html" style="color:#788699; font-size:0.8rem; text-decoration:none;">◀ TOP</a>
+    </header>
+
+    <div class="game-wrapper">
+        <!-- 左サイド：HOLD & バッチ情報 -->
+        <div>
+            <div class="panel">
+                <div class="panel-label">HOLD</div>
+                <canvas id="hold-canvas" width="96" height="80"></canvas>
+            </div>
+
+            <div class="panel badge-box">
+                <div class="panel-label">PLAYER BADGE</div>
+                <div class="badge-val" id="badge-display">+0%</div>
+                <div class="badge-timer" id="badge-next-timer">NEXT IN 30s</div>
+            </div>
+
+            <div class="action-log" id="action-log"></div>
+        </div>
+
+        <!-- 中央：お邪魔ゲージ & 盤面 -->
+        <div class="board-container">
+            <div class="garbage-gauge-wrapper">
+                <div class="garbage-count" id="garbage-num"></div>
+                <div class="garbage-bar" id="garbage-bar" style="height: 0%;"></div>
+            </div>
+            <canvas id="board-canvas" width="240" height="480"></canvas>
+        </div>
+
+        <!-- 右サイド：NEXT & 設定 -->
+        <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="panel">
+                <div class="panel-label">NEXT (6)</div>
+                <canvas id="next-canvas" width="96" height="260"></canvas>
+            </div>
+
+            <div class="panel settings-panel">
+                <div class="panel-label">INCOMING SETTINGS</div>
+                <div class="setting-group">
+                    <label>攻撃間隔: <span class="setting-val" id="val-interval">3.0s</span></label>
+                    <input type="range" id="set-interval" min="0.5" max="10.0" step="0.5" value="3.0">
+                </div>
+                <div class="setting-group">
+                    <label>初弾遅延: <span class="setting-val" id="val-delay">5.0s</span></label>
+                    <input type="range" id="set-delay" min="0" max="30" step="1" value="5">
+                </div>
+                <div class="setting-group">
+                    <label>攻撃タイプ:</label>
+                    <select id="attack-mode" style="width:100%; background:#161922; color:#fff; border:1px solid #333; padding:3px; border-radius:3px;">
+                        <option value="all">全種類ランダム</option>
+                        <option value="pc">パーフェクトクリア (10L)</option>
+                        <option value="t2x">2倍Tスピン/テトリス</option>
+                        <option value="random">1~20L 純粋ランダム</option>
+                    </select>
+                </div>
+                <button class="btn-restart" onclick="resetGame()">RETRY (R)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ゲームオーバー画面 -->
+    <div class="game-over-modal" id="game-over-modal">
+        <h2>DEFENSE FAILED</h2>
+        <p id="game-over-stats" style="margin-bottom: 20px; color:#a4b3c6; line-height: 1.6;"></p>
+        <button class="btn-restart" style="padding:10px 24px;" onclick="resetGame()">PLAY AGAIN</button>
+    </div>
+
 <script>
-  
+    /* -------------------------------------------------------------
+       定数・テトリミノ定義 (SRS準拠)
+    ------------------------------------------------------------- */
+    const COLS = 10;
+    const ROWS = 20;
+    const BLOCK = 24; // 1マスのpxサイズ
+
+    const COLORS = {
+        0: 'transparent',
+        'I': '#00f3ff', // シアン
+        'O': '#ffe600', // イエロー
+        'T': '#b026ff', // パープル
+        'S': '#00ff66', // グリーン
+        'Z': '#ff0055', // レッド
+        'J': '#0066ff', // ブルー
+        'L': '#ff8800', // オレンジ
+        'G': '#4f5664'  // お邪魔グレー
+    };
+
+    const SHAPES = {
+        'I': [
+            [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+            [[0,0,1,0],[0,0,1,0],[0,0,1,0],[0,0,1,0]],
+            [[0,0,0,0],[0,0,0,0],[1,1,1,1],[0,0,0,0]],
+            [[0,1,0,0],[0,1,0,0],[0,1,0,0],[0,1,0,0]]
+        ],
+        'O': [
+            [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
+            [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
+            [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]],
+            [[0,1,1,0],[0,1,1,0],[0,0,0,0],[0,0,0,0]]
+        ],
+        'T': [
+            [[0,1,0],[1,1,1],[0,0,0]],
+            [[0,1,0],[0,1,1],[0,1,0]],
+            [[0,0,0],[1,1,1],[0,1,0]],
+            [[0,1,0],[1,1,0],[0,1,0]]
+        ],
+        'S': [
+            [[0,1,1],[1,1,0],[0,0,0]],
+            [[0,1,0],[0,1,1],[0,0,1]],
+            [[0,0,0],[0,1,1],[1,1,0]],
+            [[1,0,0],[1,1,0],[0,1,0]]
+        ],
+        'Z': [
+            [[1,1,0],[0,1,1],[0,0,0]],
+            [[0,0,1],[0,1,1],[0,1,0]],
+            [[0,0,0],[1,1,0],[0,1,1]],
+            [[0,1,0],[1,1,0],[1,0,0]]
+        ],
+        'J': [
+            [[1,0,0],[1,1,1],[0,0,0]],
+            [[0,1,1],[0,1,0],[0,1,0]],
+            [[0,0,0],[1,1,1],[0,0,1]],
+            [[0,1,0],[0,1,0],[1,1,0]]
+        ],
+        'L': [
+            [[0,0,1],[1,1,1],[0,0,0]],
+            [[0,1,0],[0,1,0],[0,1,1]],
+            [[0,0,0],[1,1,1],[1,0,0]],
+            [[1,1,0],[0,1,0],[0,1,0]]
+        ]
+    };
+
+    // SRS 壁キックデータ (JLSTZ)
+    const KICKS_JLSTZ = [
+        [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]], // 0->1
+        [[0,0], [1,0], [1,-1], [0,2], [1,2]],     // 1->2
+        [[0,0], [1,0], [1,1], [0,-2], [1,-2]],     // 2->3
+        [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]]   // 3->0
+    ];
+
+    // Canvas
+    const boardCanvas = document.getElementById('board-canvas');
+    const bCtx = boardCanvas.getContext('2d');
+    const holdCanvas = document.getElementById('hold-canvas');
+    const hCtx = holdCanvas.getContext('2d');
+    const nextCanvas = document.getElementById('next-canvas');
+    const nCtx = nextCanvas.getContext('2d');
+
+    // UI要素
+    const garbageBar = document.getElementById('garbage-bar');
+    const garbageNum = document.getElementById('garbage-num');
+    const badgeDisplay = document.getElementById('badge-display');
+    const badgeTimerDisplay = document.getElementById('badge-next-timer');
+    const timeDisplay = document.getElementById('time-display');
+    const canceledDisplay = document.getElementById('canceled-display');
+    const actionLog = document.getElementById('action-log');
+    const modal = document.getElementById('game-over-modal');
+    const statsText = document.getElementById('game-over-stats');
+
+    // 設定要素
+    const setDelay = document.getElementById('set-delay');
+    const setIntervalInput = document.getElementById('set-interval');
+    const valDelay = document.getElementById('val-delay');
+    const valInterval = document.getElementById('val-interval');
+    const attackMode = document.getElementById('attack-mode');
+
+    setDelay.oninput = () => valDelay.innerText = parseFloat(setDelay.value).toFixed(1) + 's';
+    setIntervalInput.oninput = () => valInterval.innerText = parseFloat(setIntervalInput.value).toFixed(1) + 's';
+
+    /* -------------------------------------------------------------
+       ゲーム状態管理
+    ------------------------------------------------------------- */
+    let board = [];
+    let bag = [];
+    let nextQueue = [];
+    let holdType = null;
+    let canHold = true;
+
+    let currentPiece = null;
+    let isGameOver = false;
+
+    let totalCanceled = 0;
+    let pendingGarbage = 0; // 溜まっているお邪魔ライン
+    let b2b = false;
+    let combo = -1;
+
+    let startTime = 0;
+    let gameElapsedTime = 0;
+    let lastDropTime = 0;
+    let lastAttackTime = 0;
+    let initialDelayPassed = false;
+
+    let playerBadgePercent = 0; // 0, 25, 50, 75, 100
+
+    // お邪魔穴のX位置固定用
+    let currentGarbageHole = Math.floor(Math.random() * COLS);
+
+    /* 7-Bag ランダマイザー */
+    function fillBag() {
+        const types = ['I','O','T','S','Z','J','L'];
+        for (let i = types.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [types[i], types[j]] = [types[j], types[i]];
+        }
+        bag.push(...types);
+    }
+
+    function getNext() {
+        while (bag.length < 7) fillBag();
+        return bag.shift();
+    }
+
+    /* ピース生成 */
+    function spawnPiece() {
+        while (nextQueue.length < 6) nextQueue.push(getNext());
+        const type = nextQueue.shift();
+        nextQueue.push(getNext());
+
+        currentPiece = {
+            type: type,
+            rot: 0,
+            x: type === 'O' ? 4 : (type === 'I' ? 3 : 3),
+            y: type === 'I' ? -1 : 0,
+            lastMoveSpin: false
+        };
+
+        canHold = true;
+
+        if (checkCollision(currentPiece.x, currentPiece.y, currentPiece.rot)) {
+            triggerGameOver();
+        }
+    }
+
+    /* 衝突判定 */
+    function checkCollision(x, y, rot, shape = null) {
+        const matrix = shape || SHAPES[currentPiece.type][rot];
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c]) {
+                    const nx = x + c;
+                    const ny = y + r;
+                    if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+                    if (ny >= 0 && board[ny][nx]) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /* SRS回転処理 */
+    function rotatePiece(dir) {
+        const oldRot = currentPiece.rot;
+        const newRot = (oldRot + dir + 4) % 4;
+
+        if (currentPiece.type === 'O') return;
+
+        // Iミノの簡易キック / その他JLSTZ
+        const kicks = KICKS_JLSTZ[dir > 0 ? oldRot : newRot];
+        for (let [dx, dy] of kicks) {
+            const mx = dir > 0 ? dx : -dx;
+            const my = dir > 0 ? -dy : dy;
+            if (!checkCollision(currentPiece.x + mx, currentPiece.y + my, newRot)) {
+                currentPiece.x += mx;
+                currentPiece.y += my;
+                currentPiece.rot = newRot;
+                currentPiece.lastMoveSpin = true;
+                return;
+            }
+        }
+    }
+
+    /* T-Spin 判定 (3コーナーチェック) */
+    function checkTSpin() {
+        if (currentPiece.type !== 'T' || !currentPiece.lastMoveSpin) return false;
+        const cx = currentPiece.x + 1;
+        const cy = currentPiece.y + 1;
+        const corners = [[cx-1, cy-1], [cx+1, cy-1], [cx-1, cy+1], [cx+1, cy+1]];
+        let count = 0;
+        corners.forEach(([x, y]) => {
+            if (x < 0 || x >= COLS || y >= ROWS || (y >= 0 && board[y][x])) count++;
+        });
+        return count >= 3;
+    }
+
+    /* ロック & ライン消去 & 火力計算 */
+    function lockPiece() {
+        const matrix = SHAPES[currentPiece.type][currentPiece.rot];
+        const isTSpin = checkTSpin();
+
+        // ボードに固定
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c]) {
+                    const ny = currentPiece.y + r;
+                    const nx = currentPiece.x + c;
+                    if (ny < 0) {
+                        triggerGameOver();
+                        return;
+                    }
+                    board[ny][nx] = currentPiece.type;
+                }
+            }
+        }
+
+        // ライン消去
+        let cleared = 0;
+        for (let r = ROWS - 1; r >= 0; r--) {
+            if (board[r].every(cell => cell !== 0)) {
+                board.splice(r, 1);
+                board.unshift(new Array(COLS).fill(0));
+                cleared++;
+                r++;
+            }
+        }
+
+        // プレイヤー火力計算
+        let attack = 0;
+        let isSpecial = false;
+
+        if (cleared > 0) {
+            combo++;
+            if (isTSpin) {
+                isSpecial = true;
+                if (cleared === 1) attack = 2;
+                if (cleared === 2) attack = 4;
+                if (cleared === 3) attack = 6;
+                showLog(`T-SPIN ${cleared === 1 ? 'SINGLE' : (cleared === 2 ? 'DOUBLE' : 'TRIPLE')}!`);
+            } else if (cleared === 4) {
+                isSpecial = true;
+                attack = 4;
+                showLog('TETRIS!');
+            } else {
+                attack = cleared - 1;
+            }
+
+            // B2B
+            if (isSpecial) {
+                if (b2b) attack += 1;
+                b2b = true;
+            } else {
+                b2b = false;
+            }
+
+            // コンボボーナス
+            if (combo > 0) attack += Math.min(Math.floor(combo / 2), 4);
+
+            // PC (パーフェクトクリア)
+            if (board.every(row => row.every(c => c === 0))) {
+                attack += 10;
+                showLog('PERFECT CLEAR!!');
+            }
+
+            // プレイヤーのバッチ補正適用 (30秒ごとに+25%)
+            if (attack > 0) {
+                const multiplier = 1 + (playerBadgePercent / 100);
+                attack = Math.ceil(attack * multiplier);
+            }
+
+            // お邪魔相殺 (Cancel)
+            if (attack > 0 && pendingGarbage > 0) {
+                const canceled = Math.min(attack, pendingGarbage);
+                pendingGarbage -= canceled;
+                attack -= canceled;
+                totalCanceled += canceled;
+                canceledDisplay.innerText = totalCanceled;
+            }
+        } else {
+            combo = -1;
+            // ラインを消せなかった場合、溜まっている予告お邪魔がせり上がる（分割考慮）
+            if (pendingGarbage > 0) {
+                const riseAmount = Math.min(pendingGarbage, 8); // 1度にせり上がる最大数（テトナイ基準）
+                riseGarbage(riseAmount);
+                pendingGarbage -= riseAmount;
+            }
+        }
+
+        updateGarbageGauge();
+        spawnPiece();
+    }
+
+    /* お邪魔ラインせり上がり */
+    function riseGarbage(lines) {
+        // 穴の位置をテトナイ風にたまに変える
+        if (Math.random() < 0.25) currentGarbageHole = Math.floor(Math.random() * COLS);
+
+        for (let i = 0; i < lines; i++) {
+            board.shift();
+            const row = new Array(COLS).fill('G');
+            row[currentGarbageHole] = 0;
+            board.push(row);
+        }
+    }
+
+    /* 相手からの攻撃ロジック */
+    function receiveIncomingGarbage() {
+        const mode = attackMode.value;
+        let incoming = 0;
+
+        if (mode === 'pc') {
+            incoming = 10;
+            showLog('INCOMING: PC (10L)');
+        } else if (mode === 't2x') {
+            const types = [4, 8, 8, 12]; // TSS(4), TSD(8), TETRIS(8), TST(12)
+            incoming = types[Math.floor(Math.random() * types.length)];
+            showLog(`INCOMING: BADGE 100% (${incoming}L)`);
+        } else if (mode === 'random') {
+            incoming = Math.floor(Math.random() * 20) + 1;
+            showLog(`INCOMING: DIRECT (${incoming}L)`);
+        } else {
+            // all random
+            const pick = Math.random();
+            if (pick < 0.3) {
+                incoming = 10;
+                showLog('INCOMING: PC (10L)');
+            } else if (pick < 0.65) {
+                const t2xList = [4, 8, 8, 12];
+                incoming = t2xList[Math.floor(Math.random() * t2xList.length)];
+                showLog(`INCOMING: BADGE 100% (${incoming}L)`);
+            } else {
+                incoming = Math.floor(Math.random() * 20) + 1;
+                showLog(`INCOMING: HEAVY (${incoming}L)`);
+            }
+        }
+
+        pendingGarbage += incoming;
+        updateGarbageGauge();
+    }
+
+    /* メーター更新 */
+    function updateGarbageGauge() {
+        garbageNum.innerText = pendingGarbage > 0 ? pendingGarbage : '';
+        const pct = Math.min((pendingGarbage / 20) * 100, 100);
+        garbageBar.style.height = `${pct}%`;
+    }
+
+    /* ログ表示 */
+    let logTimer = null;
+    function showLog(text) {
+        actionLog.innerText = text;
+        clearTimeout(logTimer);
+        logTimer = setTimeout(() => actionLog.innerText = '', 1500);
+    }
+
+    /* ホールド */
+    function holdPiece() {
+        if (!canHold) return;
+        canHold = false;
+        const currentType = currentPiece.type;
+        if (holdType === null) {
+            holdType = currentType;
+            spawnPiece();
+        } else {
+            const temp = holdType;
+            holdType = currentType;
+            currentPiece = {
+                type: temp,
+                rot: 0,
+                x: temp === 'O' ? 4 : 3,
+                y: temp === 'I' ? -1 : 0,
+                lastMoveSpin: false
+            };
+        }
+    }
+
+    /* -------------------------------------------------------------
+       描画
+    ------------------------------------------------------------- */
+    function draw() {
+        // 盤面クリア
+        bCtx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+        // 背景グリッド描画
+        bCtx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                bCtx.strokeRect(c * BLOCK, r * BLOCK, BLOCK, BLOCK);
+                if (board[r][c]) {
+                    drawBlock(bCtx, c, r, COLORS[board[r][c]]);
+                }
+            }
+        }
+
+        // ゴーストブロック（落下予測位置）
+        if (currentPiece) {
+            let ghostY = currentPiece.y;
+            while (!checkCollision(currentPiece.x, ghostY + 1, currentPiece.rot)) {
+                ghostY++;
+            }
+            const matrix = SHAPES[currentPiece.type][currentPiece.rot];
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (matrix[r][c] && ghostY + r >= 0) {
+                        bCtx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                        bCtx.strokeRect((currentPiece.x + c) * BLOCK, (ghostY + r) * BLOCK, BLOCK, BLOCK);
+                    }
+                }
+            }
+
+            // カレントブロック
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (matrix[r][c] && currentPiece.y + r >= 0) {
+                        drawBlock(bCtx, currentPiece.x + c, currentPiece.y + r, COLORS[currentPiece.type]);
+                    }
+                }
+            }
+        }
+
+        // HOLD描画
+        hCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+        if (holdType) drawMini(hCtx, holdType, 48, 40);
+
+        // NEXT描画 (6個)
+        nCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+        for (let i = 0; i < 6; i++) {
+            if (nextQueue[i]) drawMini(nCtx, nextQueue[i], 48, 24 + i * 42);
+        }
+    }
+
+    function drawBlock(ctx, x, y, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x * BLOCK, y * BLOCK, BLOCK, BLOCK);
+        ctx.strokeStyle = '#08090d';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x * BLOCK, y * BLOCK, BLOCK, BLOCK);
+    }
+
+    function drawMini(ctx, type, cx, cy) {
+        const shape = SHAPES[type][0];
+        const size = 14;
+        const ox = cx - (shape[0].length * size) / 2;
+        const oy = cy - (shape.length * size) / 2;
+
+        ctx.fillStyle = COLORS[type];
+        for (let r = 0; r < shape.length; r++) {
+            for (let c = 0; c < shape[r].length; c++) {
+                if (shape[r][c]) {
+                    ctx.fillRect(ox + c * size, oy + r * size, size - 1, size - 1);
+                }
+            }
+        }
+    }
+
+    /* -------------------------------------------------------------
+       ゲームループ・タイマー
+    ------------------------------------------------------------- */
+    function update(time = 0) {
+        if (isGameOver) return;
+
+        const delta = (time - startTime) / 1000;
+        gameElapsedTime = delta;
+
+        // 時間表示
+        const mins = Math.floor(delta / 60).toString().padStart(2, '0');
+        const secs = Math.floor(delta % 60).toString().padStart(2, '0');
+        timeDisplay.innerText = `${mins}:${secs}`;
+
+        // 30秒ごとのバッチアップ処理
+        const badgeLevel = Math.min(Math.floor(delta / 30), 4);
+        playerBadgePercent = badgeLevel * 25;
+        badgeDisplay.innerText = `+${playerBadgePercent}%`;
+        const nextIn = 30 - Math.floor(delta % 30);
+        badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
+
+        // 攻撃発射タイマー
+        const initialDelay = parseFloat(setDelay.value);
+        const attackInterval = parseFloat(setIntervalInput.value);
+
+        if (delta >= initialDelay) {
+            if (!initialDelayPassed) {
+                initialDelayPassed = true;
+                lastAttackTime = delta;
+                receiveIncomingGarbage();
+            } else if (delta - lastAttackTime >= attackInterval) {
+                lastAttackTime = delta;
+                receiveIncomingGarbage();
+            }
+        }
+
+        // 自然落下
+        if (time - lastDropTime > 800) {
+            if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
+                currentPiece.y++;
+                currentPiece.lastMoveSpin = false;
+            } else {
+                lockPiece();
+            }
+            lastDropTime = time;
+        }
+
+        draw();
+        requestAnimationFrame(update);
+    }
+
+    function triggerGameOver() {
+        isGameOver = true;
+        modal.style.display = 'block';
+        statsText.innerHTML = `
+            生存時間: <b>${timeDisplay.innerText}</b><br>
+            相殺ライン数: <b>${totalCanceled}</b> ライン<br>
+            到達バッチ: <b>+${playerBadgePercent}%</b>
+        `;
+    }
+
+    function resetGame() {
+        modal.style.display = 'none';
+        board = Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
+        bag = [];
+        nextQueue = [];
+        holdType = null;
+        canHold = true;
+        isGameOver = false;
+        totalCanceled = 0;
+        pendingGarbage = 0;
+        b2b = false;
+        combo = -1;
+        canceledDisplay.innerText = '0';
+        initialDelayPassed = false;
+        playerBadgePercent = 0;
+
+        updateGarbageGauge();
+        spawnPiece();
+
+        startTime = performance.now();
+        lastDropTime = startTime;
+        lastAttackTime = 0;
+        requestAnimationFrame(update);
+    }
+
+    /* -------------------------------------------------------------
+       キーボード入力操作
+    ------------------------------------------------------------- */
+    window.addEventListener('keydown', e => {
+        if (isGameOver) {
+            if (e.key === 'r' || e.key === 'R') resetGame();
+            return;
+        }
+
+        switch (e.code) {
+            case 'ArrowLeft':
+            case 'KeyA':
+                if (!checkCollision(currentPiece.x - 1, currentPiece.y, currentPiece.rot)) {
+                    currentPiece.x--;
+                    currentPiece.lastMoveSpin = false;
+                }
+                break;
+            case 'ArrowRight':
+            case 'KeyD':
+                if (!checkCollision(currentPiece.x + 1, currentPiece.y, currentPiece.rot)) {
+                    currentPiece.x++;
+                    currentPiece.lastMoveSpin = false;
+                }
+                break;
+            case 'ArrowDown':
+            case 'KeyS':
+                if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
+                    currentPiece.y++;
+                    currentPiece.lastMoveSpin = false;
+                }
+                break;
+            case 'Space':
+                while (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
+                    currentPiece.y++;
+                }
+                lockPiece();
+                break;
+            case 'ArrowUp':
+            case 'KeyX':
+            case 'KeyW':
+                rotatePiece(1);
+                break;
+            case 'KeyZ':
+            case 'ControlLeft':
+                rotatePiece(-1);
+                break;
+            case 'ShiftLeft':
+            case 'KeyC':
+                holdPiece();
+                break;
+            case 'KeyR':
+                resetGame();
+                break;
+        }
+    });
+
+    // 初期化スタート
+    resetGame();
 </script>
+</body>
 </html>
