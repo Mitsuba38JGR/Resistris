@@ -51,7 +51,7 @@
 
         header {
             width: 100%;
-            max-width: 940px;
+            max-width: 950px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -189,32 +189,53 @@
         }
 
         .settings-panel {
-            width: 220px;
+            width: 235px;
             font-size: 0.75rem;
             max-height: 480px;
             overflow-y: auto;
         }
 
+        /* 設定項目・スライダー＋数値ボックスの横並び配置 */
         .setting-group {
             width: 100%;
-            margin-bottom: 7px;
+            margin-bottom: 6px;
         }
 
-        .setting-group label {
-            display: block;
+        .setting-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             margin-bottom: 2px;
             color: #a4b3c6;
         }
 
-        .setting-group input[type="range"] {
-            width: 100%;
+        .input-dual {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .input-dual input[type="range"] {
+            flex: 1;
             accent-color: var(--cyan);
         }
 
-        .setting-val {
-            font-family: 'Orbitron', monospace;
+        .input-dual input[type="number"] {
+            width: 52px;
+            background: #141822;
+            border: 1px solid #334055;
             color: var(--cyan);
-            float: right;
+            font-family: 'Orbitron', monospace;
+            font-size: 0.75rem;
+            padding: 2px 4px;
+            border-radius: 3px;
+            text-align: center;
+        }
+
+        .input-dual input[type="number"]:focus {
+            outline: none;
+            border-color: var(--cyan);
+            box-shadow: 0 0 5px rgba(0, 243, 255, 0.4);
         }
 
         .action-log {
@@ -311,7 +332,7 @@
     </header>
 
     <div class="game-wrapper">
-        
+        <!-- 左：HOLD & バッチ -->
         <div>
             <div class="panel">
                 <div class="panel-label">HOLD</div>
@@ -327,7 +348,7 @@
             <div class="action-log" id="action-log"></div>
         </div>
 
-        
+        <!-- 中央：12Lメーター & 盤面 -->
         <div class="board-container">
             <div class="garbage-gauge-wrapper">
                 <div class="garbage-count" id="garbage-num"></div>
@@ -336,7 +357,7 @@
             <canvas id="board-canvas" width="240" height="480"></canvas>
         </div>
 
-        
+        <!-- 右：NEXT & 設定 -->
         <div style="display:flex; flex-direction:column; gap:8px;">
             <div class="panel">
                 <div class="panel-label">NEXT (6)</div>
@@ -345,32 +366,83 @@
 
             <div class="panel settings-panel">
                 <div class="panel-label">SETTINGS</div>
-                
+
+                <!-- DAS -->
                 <div class="setting-group">
-                    <label>DAS (溜め): <span class="setting-val" id="val-das">12F</span></label>
-                    <input type="range" id="set-das" min="0" max="20" step="1" value="12">
+                    <div class="setting-header">
+                        <span>DAS (溜め)</span>
+                        <span id="label-das" style="color:var(--cyan); font-family:monospace;">12F</span>
+                    </div>
+                    <div class="input-dual">
+                        <input type="range" id="range-das" min="0" max="20" step="1" value="12">
+                        <input type="number" id="num-das" min="0" max="50" step="1" value="12">
+                    </div>
                 </div>
+
+                <!-- ARR -->
                 <div class="setting-group">
-                    <label>ARR (移動間隔): <span class="setting-val" id="val-arr">2F</span></label>
-                    <input type="range" id="set-arr" min="0" max="10" step="1" value="2">
+                    <div class="setting-header">
+                        <span>ARR (間隔)</span>
+                        <span id="label-arr" style="color:var(--cyan); font-family:monospace;">2F</span>
+                    </div>
+                    <div class="input-dual">
+                        <input type="range" id="range-arr" min="0" max="10" step="1" value="2">
+                        <input type="number" id="num-arr" min="0" max="20" step="1" value="2">
+                    </div>
                 </div>
+
+                <!-- ARE -->
                 <div class="setting-group">
-                    <label>ARE (出現硬直): <span class="setting-val" id="val-are">6F</span></label>
-                    <input type="range" id="set-are" min="0" max="20" step="1" value="6">
+                    <div class="setting-header">
+                        <span>ARE (出現硬直)</span>
+                        <span id="label-are" style="color:var(--cyan); font-family:monospace;">6F</span>
+                    </div>
+                    <div class="input-dual">
+                        <input type="range" id="range-are" min="0" max="20" step="1" value="6">
+                        <input type="number" id="num-are" min="0" max="50" step="1" value="6">
+                    </div>
+                </div>
+
+                <!-- SDF (ソフドロ速度) -->
+                <div class="setting-group">
+                    <div class="setting-header">
+                        <span>SDF (ソフドロ倍率)</span>
+                        <span id="label-sdf" style="color:var(--cyan); font-family:monospace;">20x</span>
+                    </div>
+                    <div class="input-dual">
+                        <input type="range" id="range-sdf" min="5" max="41" step="1" value="20">
+                        <input type="number" id="num-sdf" min="5" max="41" step="1" value="20">
+                    </div>
                 </div>
 
                 <hr style="border:0; border-top:1px solid #232c3d; margin:6px 0;">
 
+                <!-- 攻撃間隔 -->
                 <div class="setting-group">
-                    <label>攻撃間隔: <span class="setting-val" id="val-interval">3.0s</span></label>
-                    <input type="range" id="set-interval" min="0.5" max="10.0" step="0.5" value="3.0">
+                    <div class="setting-header">
+                        <span>攻撃間隔</span>
+                        <span id="label-interval" style="color:var(--cyan); font-family:monospace;">3.0s</span>
+                    </div>
+                    <div class="input-dual">
+                        <input type="range" id="range-interval" min="0.5" max="10.0" step="0.5" value="3.0">
+                        <input type="number" id="num-interval" min="0.5" max="20.0" step="0.5" value="3.0">
+                    </div>
                 </div>
+
+                <!-- 初弾遅延 -->
                 <div class="setting-group">
-                    <label>初弾遅延: <span class="setting-val" id="val-delay">5.0s</span></label>
-                    <input type="range" id="set-delay" min="0" max="30" step="1" value="5">
+                    <div class="setting-header">
+                        <span>初弾遅延</span>
+                        <span id="label-delay" style="color:var(--cyan); font-family:monospace;">5.0s</span>
+                    </div>
+                    <div class="input-dual">
+                        <input type="range" id="range-delay" min="0" max="30" step="1" value="5">
+                        <input type="number" id="num-delay" min="0" max="60" step="1" value="5">
+                    </div>
                 </div>
-                <div class="setting-group">
-                    <label>攻撃タイプ:</label>
+
+                <div class="setting-group" style="margin-top:4px;">
+                    <label style="color:#a4b3c6; display:block; margin-bottom:2px;">攻撃タイプ:</label>
                     <select id="attack-mode" style="width:100%; background:#161922; color:#fff; border:1px solid #333; padding:2px; border-radius:3px;">
                         <option value="all">全種類ランダム</option>
                         <option value="pc">パーフェクトクリア (10L)</option>
@@ -378,13 +450,14 @@
                         <option value="random">1~20L 純粋ランダム</option>
                     </select>
                 </div>
+
                 <button class="btn-ui" onclick="openConfigModal()">KEY CONFIG</button>
                 <button class="btn-ui" onclick="resetGame()">RETRY (R)</button>
             </div>
         </div>
     </div>
 
-    
+    <!-- キーコンフィグモーダル -->
     <div class="modal" id="config-modal" style="width:360px;">
         <h2 style="color:var(--cyan);">KEY CONFIG</h2>
         <div style="font-size:0.75rem; color:#788699; margin-bottom:12px; text-align:center;">
@@ -397,7 +470,7 @@
         </div>
     </div>
 
-    
+    <!-- ゲームオーバー画面 -->
     <div class="modal" id="game-over-modal" style="border-color:var(--magenta); text-align:center;">
         <h2 style="color:var(--magenta);">DEFENSE FAILED</h2>
         <p id="game-over-stats" style="margin-bottom: 20px; color:#a4b3c6; line-height: 1.6;"></p>
@@ -411,8 +484,8 @@
     const MAX_PENDING_GARBAGE = 12;
 
     const FRAME_MS = 1000 / 60;
-    const LOCK_DELAY_FRAMES = 30; // 30F (500ms)
-    const MAX_LOCK_RESETS = 15;   // Move Reset 15回
+    const LOCK_DELAY_FRAMES = 30;
+    const MAX_LOCK_RESETS = 15;
 
     const COLORS = {
         0: 'transparent',
@@ -518,26 +591,33 @@
     const modal = document.getElementById('game-over-modal');
     const statsText = document.getElementById('game-over-stats');
     const padStatus = document.getElementById('pad-status');
-
-    
-    const setDas = document.getElementById('set-das');
-    const setArr = document.getElementById('set-arr');
-    const setAre = document.getElementById('set-are');
-    const valDas = document.getElementById('val-das');
-    const valArr = document.getElementById('val-arr');
-    const valAre = document.getElementById('val-are');
-
-    const setDelay = document.getElementById('set-delay');
-    const setIntervalInput = document.getElementById('set-interval');
-    const valDelay = document.getElementById('val-delay');
-    const valInterval = document.getElementById('val-interval');
     const attackMode = document.getElementById('attack-mode');
 
-    setDas.oninput = () => valDas.innerText = setDas.value + 'F';
-    setArr.oninput = () => valArr.innerText = setArr.value + 'F';
-    setAre.oninput = () => valAre.innerText = setAre.value + 'F';
-    setDelay.oninput = () => valDelay.innerText = parseFloat(setDelay.value).toFixed(1) + 's';
-    setIntervalInput.oninput = () => valInterval.innerText = parseFloat(setIntervalInput.value).toFixed(1) + 's';
+    /* -------------------------------------------------------------
+       設定値の双方向連動バインドヘルパー
+    ------------------------------------------------------------- */
+    function bindSetting(rangeId, numId, labelId, unit, formatter = v => v + unit) {
+        const rangeEl = document.getElementById(rangeId);
+        const numEl = document.getElementById(numId);
+        const labelEl = document.getElementById(labelId);
+
+        function updateVal(val) {
+            rangeEl.value = val;
+            numEl.value = val;
+            labelEl.innerText = formatter(val);
+        }
+
+        rangeEl.addEventListener('input', () => updateVal(rangeEl.value));
+        numEl.addEventListener('input', () => updateVal(numEl.value));
+        updateVal(rangeEl.value);
+    }
+
+    bindSetting('range-das', 'num-das', 'label-das', 'F');
+    bindSetting('range-arr', 'num-arr', 'label-arr', 'F');
+    bindSetting('range-are', 'num-are', 'label-are', 'F');
+    bindSetting('range-sdf', 'num-sdf', 'label-sdf', 'x', v => (parseInt(v) >= 41 ? 'MAX (∞)' : v + 'x'));
+    bindSetting('range-interval', 'num-interval', 'label-interval', 's', v => parseFloat(v).toFixed(1) + 's');
+    bindSetting('range-delay', 'num-delay', 'label-delay', 's', v => parseFloat(v).toFixed(1) + 's');
 
     let board = [];
     let bag = [];
@@ -568,6 +648,7 @@
 
     let keyState = { left: false, right: false, softDrop: false };
     let dasState = { dir: 0, frames: 0, arrFrames: 0 };
+    let softDropTimer = 0;
 
     function fillBag() {
         const types = ['I','O','T','S','Z','J','L'];
@@ -583,7 +664,6 @@
         return bag.shift();
     }
 
-    
     function spawnPiece() {
         while (nextQueue.length < 6) nextQueue.push(getNext());
         const type = nextQueue.shift();
@@ -762,8 +842,7 @@
         updateGarbageGauge();
         currentPiece = null;
 
-        
-        const userAre = parseInt(setAre.value, 10);
+        const userAre = parseInt(document.getElementById('range-are').value, 10);
         if (userAre > 0) {
             areTimer = userAre;
         } else {
@@ -859,7 +938,7 @@
         if (!canHold || areTimer > 0 || !currentPiece) return;
         canHold = false;
         const currentType = currentPiece.type;
-        const userAre = parseInt(setAre.value, 10);
+        const userAre = parseInt(document.getElementById('range-are').value, 10);
 
         if (holdType === null) {
             holdType = currentType;
@@ -903,11 +982,15 @@
         return false;
     }
 
-    
-    function updateMovement(deltaFrames) {
-        const userDas = parseInt(setDas.value, 10);
-        const userArr = parseInt(setArr.value, 10);
+    /* -------------------------------------------------------------
+       DAS / ARR / SDF 移動処理
+    ------------------------------------------------------------- */
+    function updateMovement(deltaFrames, dt) {
+        const userDas = parseInt(document.getElementById('range-das').value, 10);
+        const userArr = parseInt(document.getElementById('range-arr').value, 10);
+        const userSdf = parseInt(document.getElementById('range-sdf').value, 10);
 
+        // 横移動
         let targetDir = 0;
         if (keyState.left && !keyState.right) targetDir = -1;
         else if (keyState.right && !keyState.left) targetDir = 1;
@@ -920,14 +1003,10 @@
                 if (targetDir === -1) moveLeft();
                 else moveRight();
 
-                // DAS=0Fの場合は初速からARRへ突入
-                if (userDas === 0) {
-                    dasState.frames = 1;
-                }
+                if (userDas === 0) dasState.frames = 1;
             } else {
                 dasState.frames += deltaFrames;
                 if (dasState.frames >= userDas) {
-                    
                     if (userArr === 0) {
                         while (targetDir === -1 ? moveLeft() : moveRight());
                     } else {
@@ -946,11 +1025,28 @@
             dasState.arrFrames = 0;
         }
 
+        // ソフトドロップ（SDF倍率・MAX対応）
         if (keyState.softDrop && currentPiece && areTimer === 0) {
-            if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
-                currentPiece.y++;
-                currentPiece.lastMoveSpin = false;
+            if (userSdf >= 41) {
+                // MAX (∞): 一瞬で底まで落下（即ロックはせず猶予は残る）
+                while (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
+                    currentPiece.y++;
+                    currentPiece.lastMoveSpin = false;
+                }
+            } else {
+                // 5x〜40x: インターバルごとの落下
+                const interval = 800 / userSdf;
+                softDropTimer += dt;
+                while (softDropTimer >= interval) {
+                    if (!checkCollision(currentPiece.x, currentPiece.y + 1, currentPiece.rot)) {
+                        currentPiece.y++;
+                        currentPiece.lastMoveSpin = false;
+                    }
+                    softDropTimer -= interval;
+                }
             }
+        } else {
+            softDropTimer = 0;
         }
     }
 
@@ -1111,7 +1207,7 @@
         const deltaFrames = dt / FRAME_MS;
 
         pollGamepad();
-        updateMovement(deltaFrames);
+        updateMovement(deltaFrames, dt);
 
         if (isGameOver) {
             requestAnimationFrame(update);
@@ -1130,8 +1226,8 @@
         const nextIn = 30 - Math.floor(delta % 30);
         badgeTimerDisplay.innerText = badgeLevel < 4 ? `NEXT IN ${nextIn}s` : 'MAX BADGE';
 
-        const initialDelay = parseFloat(setDelay.value);
-        const attackInterval = parseFloat(setIntervalInput.value);
+        const initialDelay = parseFloat(document.getElementById('range-delay').value);
+        const attackInterval = parseFloat(document.getElementById('range-interval').value);
 
         if (delta >= initialDelay) {
             if (!initialDelayPassed) {
@@ -1195,6 +1291,7 @@
         b2b = false;
         combo = -1;
         areTimer = 0;
+        softDropTimer = 0;
         canceledDisplay.innerText = '0';
         initialDelayPassed = false;
         playerBadgePercent = 0;
