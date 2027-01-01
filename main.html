@@ -33,7 +33,8 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
+            overflow-x: auto;
+            overflow-y: hidden;
             position: relative;
         }
 
@@ -51,7 +52,7 @@
 
         header {
             width: 100%;
-            max-width: 950px;
+            max-width: 1040px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -108,10 +109,11 @@
             box-shadow: 0 0 8px rgba(0,255,102,0.3);
         }
 
+        /* 4列横並びコンテナ（高さ480pxに統一） */
         .game-wrapper {
             display: flex;
             align-items: flex-start;
-            gap: 16px;
+            gap: 14px;
             margin-top: 10px;
         }
 
@@ -140,7 +142,6 @@
             position: relative;
         }
 
-        /* 予告お邪魔メーター（最大12L） */
         .garbage-gauge-wrapper {
             width: 16px;
             height: 480px;
@@ -158,7 +159,6 @@
             transition: height 0.12s ease-out, background-color 0.2s;
         }
 
-        /* 猶予フェーズごとのメーター色 */
         .garbage-bar.yellow {
             background: #ffe600;
             box-shadow: 0 0 10px #ffe600;
@@ -263,11 +263,23 @@
             margin-top: 4px;
         }
 
+        /* 設定パネル：高さ480px以内で美しくスクロール */
         .settings-panel {
-            width: 235px;
+            width: 240px;
+            height: 480px;
             font-size: 0.75rem;
-            max-height: 480px;
             overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        /* パネル最上部に固定するボタンバー */
+        .btn-action-bar {
+            width: 100%;
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
         }
 
         .setting-group {
@@ -295,7 +307,7 @@
         }
 
         .input-dual input[type="number"] {
-            width: 52px;
+            width: 50px;
             background: #141822;
             border: 1px solid #334055;
             color: var(--cyan);
@@ -325,17 +337,17 @@
         }
 
         .btn-ui {
-            width: 100%;
-            padding: 6px;
+            padding: 6px 8px;
             background: transparent;
             border: 1px solid var(--cyan);
             color: var(--cyan);
             font-family: 'Orbitron', sans-serif;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             border-radius: 4px;
             cursor: pointer;
             transition: all 0.2s;
-            margin-top: 4px;
+            text-align: center;
+            white-space: nowrap;
         }
 
         .btn-ui:hover {
@@ -343,24 +355,32 @@
             color: #08090d;
         }
 
+        .btn-ui.full {
+            width: 100%;
+            margin-top: 4px;
+        }
+
+        /* モーダル：position: fixed で常に画面中央に確実に表示 */
         .modal {
-            position: absolute;
+            position: fixed;
             top: 50%; left: 50%;
             transform: translate(-50%, -50%);
-            background: rgba(10, 12, 16, 0.96);
+            background: rgba(10, 12, 16, 0.98);
             border: 2px solid var(--cyan);
-            box-shadow: 0 0 35px rgba(0, 243, 255, 0.4);
-            padding: 24px;
+            box-shadow: 0 0 40px rgba(0, 243, 255, 0.5);
+            padding: 20px;
             border-radius: 8px;
             display: none;
-            z-index: 100;
+            z-index: 1000;
             max-width: 90vw;
+            max-height: 85vh;
+            overflow-y: auto;
         }
 
         .modal h2 {
             font-family: 'Orbitron', sans-serif;
-            font-size: 1.4rem;
-            margin-bottom: 15px;
+            font-size: 1.3rem;
+            margin-bottom: 12px;
             text-align: center;
             letter-spacing: 2px;
         }
@@ -372,7 +392,7 @@
             margin-bottom: 15px;
         }
         .config-table td {
-            padding: 6px 12px;
+            padding: 6px 10px;
             border-bottom: 1px solid #1a202c;
         }
         .config-btn {
@@ -380,7 +400,7 @@
             border: 1px solid #3b4861;
             color: var(--cyan);
             font-family: monospace;
-            padding: 4px 12px;
+            padding: 5px 12px;
             border-radius: 3px;
             cursor: pointer;
             min-width: 110px;
@@ -437,7 +457,7 @@
     </header>
 
     <div class="game-wrapper">
-        <!-- 左：HOLD & バッチ -->
+        <!-- 第1列：HOLD & バッチ -->
         <div>
             <div class="panel">
                 <div class="panel-label">HOLD</div>
@@ -453,7 +473,7 @@
             <div class="action-log" id="action-log"></div>
         </div>
 
-        <!-- 中央：12Lメーター & 盤面 -->
+        <!-- 第2列：12Lメーター & 盤面 -->
         <div class="board-container">
             <div class="garbage-gauge-wrapper">
                 <div class="garbage-count" id="garbage-num"></div>
@@ -470,115 +490,115 @@
             </div>
         </div>
 
-        <!-- 右：NEXT & 設定 -->
-        <div style="display:flex; flex-direction:column; gap:8px;">
-            <div class="panel">
-                <div class="panel-label">NEXT (6)</div>
-                <canvas id="next-canvas" width="96" height="260"></canvas>
+        <!-- 第3列：NEXT (6個) -->
+        <div class="panel" style="height:480px; justify-content:flex-start;">
+            <div class="panel-label">NEXT (6)</div>
+            <canvas id="next-canvas" width="96" height="430"></canvas>
+        </div>
+
+        <!-- 第4列：設定パネル（最上部に最重要ボタンを配置） -->
+        <div class="panel settings-panel">
+            <div class="panel-label">SETTINGS & CONTROLS</div>
+
+            <!-- 最上部に押しやすく配置したボタンバー -->
+            <div class="btn-action-bar">
+                <button class="btn-ui" style="flex:1;" onclick="openConfigModal()">CONFIG</button>
+                <button class="btn-ui" style="flex:1;" onclick="openTesterModal()">TEST</button>
+                <button class="btn-ui" style="flex:1; border-color:var(--magenta); color:var(--magenta);" onclick="resetGame(true)">RETRY</button>
             </div>
 
-            <div class="panel settings-panel">
-                <div class="panel-label">SETTINGS</div>
+            <hr style="border:0; border-top:1px solid #232c3d; margin:4px 0 8px 0; width:100%;">
 
-                <!-- お邪魔猶予フェーズ選択 -->
-                <div class="setting-group">
-                    <label style="color:#a4b3c6; display:block; margin-bottom:2px;">猶予時間フェーズ:</label>
-                    <select id="delay-phase" style="width:100%; background:#161922; color:var(--cyan); border:1px solid #334055; padding:3px; border-radius:3px; font-weight:700;">
-                        <option value="early">序盤 5.0秒 (黄2.5s→赤2.5s)</option>
-                        <option value="mid" selected>中盤 3.0秒 (黄1.5s→赤1.5s)</option>
-                        <option value="late">終盤 1.0秒 (黄0.5s→赤0.5s)</option>
-                    </select>
+            <!-- お邪魔猶予フェーズ選択 -->
+            <div class="setting-group">
+                <label style="color:#a4b3c6; display:block; margin-bottom:2px;">猶予時間フェーズ:</label>
+                <select id="delay-phase" style="width:100%; background:#161922; color:var(--cyan); border:1px solid #334055; padding:3px; border-radius:3px; font-weight:700;">
+                    <option value="early">序盤 5.0秒 (黄2.5s→赤2.5s)</option>
+                    <option value="mid" selected>中盤 3.0秒 (黄1.5s→赤1.5s)</option>
+                    <option value="late">終盤 1.0秒 (黄0.5s→赤0.5s)</option>
+                </select>
+            </div>
+
+            <!-- DAS -->
+            <div class="setting-group">
+                <div class="setting-header">
+                    <span>DAS (溜め)</span>
+                    <span id="label-das" style="color:var(--cyan); font-family:monospace;">12F</span>
                 </div>
-
-                <hr style="border:0; border-top:1px solid #232c3d; margin:6px 0;">
-
-                <!-- DAS -->
-                <div class="setting-group">
-                    <div class="setting-header">
-                        <span>DAS (溜め)</span>
-                        <span id="label-das" style="color:var(--cyan); font-family:monospace;">12F</span>
-                    </div>
-                    <div class="input-dual">
-                        <input type="range" id="range-das" min="0" max="20" step="1" value="12">
-                        <input type="number" id="num-das" min="0" max="50" step="1" value="12">
-                    </div>
+                <div class="input-dual">
+                    <input type="range" id="range-das" min="0" max="20" step="1" value="12">
+                    <input type="number" id="num-das" min="0" max="50" step="1" value="12">
                 </div>
+            </div>
 
-                <!-- ARR -->
-                <div class="setting-group">
-                    <div class="setting-header">
-                        <span>ARR (間隔)</span>
-                        <span id="label-arr" style="color:var(--cyan); font-family:monospace;">2F</span>
-                    </div>
-                    <div class="input-dual">
-                        <input type="range" id="range-arr" min="0" max="10" step="1" value="2">
-                        <input type="number" id="num-arr" min="0" max="20" step="1" value="2">
-                    </div>
+            <!-- ARR -->
+            <div class="setting-group">
+                <div class="setting-header">
+                    <span>ARR (間隔)</span>
+                    <span id="label-arr" style="color:var(--cyan); font-family:monospace;">2F</span>
                 </div>
-
-                <!-- ARE -->
-                <div class="setting-group">
-                    <div class="setting-header">
-                        <span>ARE (出現硬直)</span>
-                        <span id="label-are" style="color:var(--cyan); font-family:monospace;">6F</span>
-                    </div>
-                    <div class="input-dual">
-                        <input type="range" id="range-are" min="0" max="20" step="1" value="6">
-                        <input type="number" id="num-are" min="0" max="50" step="1" value="6">
-                    </div>
+                <div class="input-dual">
+                    <input type="range" id="range-arr" min="0" max="10" step="1" value="2">
+                    <input type="number" id="num-arr" min="0" max="20" step="1" value="2">
                 </div>
+            </div>
 
-                <!-- SDF (ソフドロ速度) -->
-                <div class="setting-group">
-                    <div class="setting-header">
-                        <span>SDF (ソフドロ倍率)</span>
-                        <span id="label-sdf" style="color:var(--cyan); font-family:monospace;">20x</span>
-                    </div>
-                    <div class="input-dual">
-                        <input type="range" id="range-sdf" min="5" max="41" step="1" value="20">
-                        <input type="number" id="num-sdf" min="5" max="41" step="1" value="20">
-                    </div>
+            <!-- ARE -->
+            <div class="setting-group">
+                <div class="setting-header">
+                    <span>ARE (出現硬直)</span>
+                    <span id="label-are" style="color:var(--cyan); font-family:monospace;">6F</span>
                 </div>
-
-                <hr style="border:0; border-top:1px solid #232c3d; margin:6px 0;">
-
-                <!-- 攻撃間隔 -->
-                <div class="setting-group">
-                    <div class="setting-header">
-                        <span>攻撃間隔</span>
-                        <span id="label-interval" style="color:var(--cyan); font-family:monospace;">3.0s</span>
-                    </div>
-                    <div class="input-dual">
-                        <input type="range" id="range-interval" min="0.5" max="10.0" step="0.5" value="3.0">
-                        <input type="number" id="num-interval" min="0.5" max="20.0" step="0.5" value="3.0">
-                    </div>
+                <div class="input-dual">
+                    <input type="range" id="range-are" min="0" max="20" step="1" value="6">
+                    <input type="number" id="num-are" min="0" max="50" step="1" value="6">
                 </div>
+            </div>
 
-                <!-- 初弾遅延 -->
-                <div class="setting-group">
-                    <div class="setting-header">
-                        <span>初弾遅延</span>
-                        <span id="label-delay" style="color:var(--cyan); font-family:monospace;">5.0s</span>
-                    </div>
-                    <div class="input-dual">
-                        <input type="range" id="range-delay" min="0" max="30" step="1" value="5">
-                        <input type="number" id="num-delay" min="0" max="60" step="1" value="5">
-                    </div>
+            <!-- SDF -->
+            <div class="setting-group">
+                <div class="setting-header">
+                    <span>SDF (ソフドロ倍率)</span>
+                    <span id="label-sdf" style="color:var(--cyan); font-family:monospace;">20x</span>
                 </div>
-
-                <div class="setting-group" style="margin-top:4px;">
-                    <label style="color:#a4b3c6; display:block; margin-bottom:2px;">攻撃タイプ:</label>
-                    <select id="attack-mode" style="width:100%; background:#161922; color:#fff; border:1px solid #333; padding:2px; border-radius:3px;">
-                        <option value="all">全種類ランダム</option>
-                        <option value="pc">パーフェクトクリア (10L)</option>
-                        <option value="t2x">2倍Tスピン / 2倍テトリス</option>
-                        <option value="random">1~20L 純粋ランダム</option>
-                    </select>
+                <div class="input-dual">
+                    <input type="range" id="range-sdf" min="5" max="41" step="1" value="20">
+                    <input type="number" id="num-sdf" min="5" max="41" step="1" value="20">
                 </div>
+            </div>
 
-                <button class="btn-ui" onclick="openTesterModal()">INPUT TEST</button>
-                <button class="btn-ui" onclick="openConfigModal()">KEY CONFIG</button>
-                <button class="btn-ui" onclick="resetGame(true)">RETRY (R)</button>
+            <!-- 攻撃間隔 -->
+            <div class="setting-group">
+                <div class="setting-header">
+                    <span>攻撃間隔</span>
+                    <span id="label-interval" style="color:var(--cyan); font-family:monospace;">3.0s</span>
+                </div>
+                <div class="input-dual">
+                    <input type="range" id="range-interval" min="0.5" max="10.0" step="0.5" value="3.0">
+                    <input type="number" id="num-interval" min="0.5" max="20.0" step="0.5" value="3.0">
+                </div>
+            </div>
+
+            <!-- 初弾遅延 -->
+            <div class="setting-group">
+                <div class="setting-header">
+                    <span>初弾遅延</span>
+                    <span id="label-delay" style="color:var(--cyan); font-family:monospace;">5.0s</span>
+                </div>
+                <div class="input-dual">
+                    <input type="range" id="range-delay" min="0" max="30" step="1" value="5">
+                    <input type="number" id="num-delay" min="0" max="60" step="1" value="5">
+                </div>
+            </div>
+
+            <div class="setting-group">
+                <label style="color:#a4b3c6; display:block; margin-bottom:2px;">攻撃タイプ:</label>
+                <select id="attack-mode" style="width:100%; background:#161922; color:#fff; border:1px solid #333; padding:2px; border-radius:3px;">
+                    <option value="all">全種類ランダム</option>
+                    <option value="pc">パーフェクトクリア (10L)</option>
+                    <option value="t2x">2倍Tスピン / 2倍テトリス</option>
+                    <option value="random">1~20L 純粋ランダム</option>
+                </select>
             </div>
         </div>
     </div>
@@ -587,27 +607,27 @@
     <div class="modal" id="tester-modal" style="width:380px;">
         <h2 style="color:var(--green);">INPUT TESTER</h2>
         <div style="font-size:0.75rem; color:#8da2b5; margin-bottom:10px; text-align:center;">
-            コントローラーが接続されました。<br>各ボタン・スティックの動作を確認してください。
+            コントローラー／キーボードの動作確認
         </div>
         <div class="tester-box">
-            <div style="color:#8da2b5; margin-bottom:4px;">PAD DEVICE: <span id="test-pad-name" style="color:#fff;">NONE</span></div>
-            <div style="color:#8da2b5; margin-bottom:8px;">KEYBOARD: <span id="test-key-name" style="color:var(--cyan);">NONE</span></div>
-            <div style="color:#8da2b5;">STICK (L): <span id="test-stick-val" style="color:#fff;">X: 0.00, Y: 0.00</span></div>
+            <div style="color:#8da2b5; margin-bottom:4px;">PAD: <span id="test-pad-name" style="color:#fff;">NONE</span></div>
+            <div style="color:#8da2b5; margin-bottom:8px;">KEY: <span id="test-key-name" style="color:var(--cyan);">NONE</span></div>
+            <div style="color:#8da2b5;">STICK: <span id="test-stick-val" style="color:#fff;">X: 0.00, Y: 0.00</span></div>
             <div class="btn-grid" id="test-btn-grid"></div>
         </div>
-        <button class="btn-ui" onclick="closeTesterModal()">OK (CLOSE)</button>
+        <button class="btn-ui full" onclick="closeTesterModal()">OK (CLOSE)</button>
     </div>
 
     <!-- キーコンフィグモーダル -->
-    <div class="modal" id="config-modal" style="width:360px;">
+    <div class="modal" id="config-modal" style="width:380px;">
         <h2 style="color:var(--cyan);">KEY CONFIG</h2>
         <div style="font-size:0.75rem; color:#788699; margin-bottom:12px; text-align:center;">
             項目を押してから【キー】または【パッドのボタン】を入力
         </div>
         <table class="config-table" id="config-table"></table>
         <div style="display:flex; gap:10px;">
-            <button class="btn-ui" onclick="resetDefaultControls()">DEFAULT</button>
-            <button class="btn-ui" onclick="closeConfigModal()">CLOSE</button>
+            <button class="btn-ui" style="flex:1;" onclick="resetDefaultControls()">DEFAULT</button>
+            <button class="btn-ui" style="flex:1;" onclick="closeConfigModal()">CLOSE</button>
         </div>
     </div>
 
@@ -784,11 +804,8 @@
 
     let attackTimer = 5.0;
 
-    /* -------------------------------------------------------------
-       テトナイ仕様：お邪魔猶予時間管理
-    ------------------------------------------------------------- */
-    let garbageDelayRemaining = 0; // 現在のお邪魔の猶予残り時間
-    let isGarbageReady = false;    // 赤点滅（せり上がり準備完了）フラグ
+    let garbageDelayRemaining = 0;
+    let isGarbageReady = false;
 
     const PHASE_CONFIG = {
         early: { yellow: 2.5, red: 2.5, total: 5.0 },
@@ -903,9 +920,6 @@
         return count >= 3;
     }
 
-    /* -------------------------------------------------------------
-       ロック処理（猶予時間完了時のみせり上がる）
-    ------------------------------------------------------------- */
     function lockPiece() {
         if (!currentPiece) return;
         const matrix = SHAPES[currentPiece.type][currentPiece.rot];
@@ -984,7 +998,6 @@
                 attack = Math.ceil(attack * multiplier);
             }
 
-            // 相殺
             if (attack > 0 && (activePendingGarbage > 0 || backlogGarbage > 0)) {
                 let cancelAmount = 0;
                 if (activePendingGarbage > 0) {
@@ -1002,7 +1015,6 @@
                 totalCanceled += cancelAmount;
                 canceledDisplay.innerText = totalCanceled;
                 
-                // 相殺によりメーターが空になったらタイマーリセット
                 if (activePendingGarbage === 0 && backlogGarbage === 0) {
                     resetGarbageDelay();
                 } else {
@@ -1011,7 +1023,6 @@
             }
         } else {
             combo = -1;
-            // 【テトナイ重要仕様】赤点滅（準備完了）している場合のみ下からせり上がる！
             if (activePendingGarbage > 0 && isGarbageReady) {
                 riseGarbage(activePendingGarbage);
                 activePendingGarbage = 0;
@@ -1045,7 +1056,6 @@
             activePendingGarbage += transfer;
             backlogGarbage -= transfer;
 
-            // 新しく補充された場合は猶予タイマーを再設定
             if (activePendingGarbage > 0 && !isGarbageReady) {
                 resetGarbageDelay();
             }
@@ -1091,7 +1101,6 @@
         }
         if (incoming > 0) backlogGarbage += incoming;
 
-        // 空の状態からお邪魔が入った場合、猶予カウントダウン開始
         if (wasEmpty && activePendingGarbage > 0) {
             resetGarbageDelay();
         }
@@ -1099,7 +1108,6 @@
         updateGarbageGauge();
     }
 
-    /* メーター色・点滅制御 */
     function updateGarbageGauge() {
         if (activePendingGarbage > 0) {
             garbageNum.innerText = backlogGarbage > 0 ? `${activePendingGarbage} (+${backlogGarbage})` : activePendingGarbage;
@@ -1110,7 +1118,6 @@
         const pct = Math.min((activePendingGarbage / MAX_PENDING_GARBAGE) * 100, 100);
         garbageBar.style.height = `${pct}%`;
 
-        // 猶予フェーズごとのクラス切り替え
         garbageBar.classList.remove('yellow', 'red', 'blinking');
         garbageNum.classList.remove('red', 'blinking');
 
@@ -1119,11 +1126,9 @@
             garbageNum.classList.add('blinking');
         } else {
             const phase = PHASE_CONFIG[delayPhase.value] || PHASE_CONFIG.mid;
-            // 黄色フェーズ
             if (garbageDelayRemaining > phase.red) {
                 garbageBar.classList.add('yellow');
             } else {
-                // 赤色フェーズ
                 garbageBar.classList.add('red');
                 garbageNum.classList.add('red');
             }
@@ -1287,7 +1292,7 @@
 
         nCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
         for (let i = 0; i < 6; i++) {
-            if (nextQueue[i]) drawMini(nCtx, nextQueue[i], 48, 24 + i * 42);
+            if (nextQueue[i]) drawMini(nCtx, nextQueue[i], 48, 35 + i * 65);
         }
     }
 
@@ -1315,11 +1320,8 @@
         }
     }
 
-    /* -------------------------------------------------------------
-       Gamepad API ＆ 接続時自動テスター起動
-    ------------------------------------------------------------- */
     let prevPadButtons = {};
-    let hasShownTesterForPad = false; // パッド接続時の1回起動用
+    let hasShownTesterForPad = false;
     const testPadName = document.getElementById('test-pad-name');
     const testKeyName = document.getElementById('test-key-name');
     const testStickVal = document.getElementById('test-stick-val');
@@ -1333,7 +1335,6 @@
         testBtnGrid.appendChild(el);
     }
 
-    // ブラウザのイベントによるパッド検知
     window.addEventListener('gamepadconnected', (e) => {
         openTesterModal();
     });
@@ -1352,7 +1353,6 @@
             padStatus.classList.add('connected');
             padStatus.innerText = 'PAD: ON';
 
-            // 初回検知時に自動でテスターを開く
             if (!hasShownTesterForPad) {
                 hasShownTesterForPad = true;
                 openTesterModal();
@@ -1475,9 +1475,6 @@
         spawnPiece();
     }
 
-    /* -------------------------------------------------------------
-       ゲームループ（猶予時間のカウントダウン管理）
-    ------------------------------------------------------------- */
     function update(time = 0) {
         const dt = lastTime ? (time - lastTime) : FRAME_MS;
         lastTime = time;
@@ -1493,14 +1490,12 @@
             const secs = Math.floor(delta % 60).toString().padStart(2, '0');
             timeDisplay.innerText = `${mins}:${secs}`;
 
-            // バッチタイマー
             const badgeLevel = Math.min(Math.floor(delta / 30), 4);
             playerBadgePercent = badgeLevel * 25;
             badgeDisplay.innerText = `+${playerBadgePercent}%`;
             const nextIn = 30 - Math.floor(delta % 30);
             badgeTimerDisplay.innerText = badgeLevel < 4 ? `BADGE UP IN ${nextIn}s` : 'MAX BADGE';
 
-            // 次の火力までのカウントダウン
             attackTimer -= dt / 1000;
             if (attackTimer <= 0) {
                 receiveIncomingGarbage();
@@ -1508,12 +1503,11 @@
             }
             incomingCountdown.innerText = Math.max(0, attackTimer).toFixed(1) + 's';
 
-            // 【お邪魔猶予時間のカウントダウン】
             if (activePendingGarbage > 0 && !isGarbageReady) {
                 garbageDelayRemaining -= dt / 1000;
                 if (garbageDelayRemaining <= 0) {
                     garbageDelayRemaining = 0;
-                    isGarbageReady = true; // 赤点滅・せり上がり準備完了！
+                    isGarbageReady = true;
                 }
                 updateGarbageGauge();
             }
